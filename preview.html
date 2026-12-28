@@ -1,0 +1,1612 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>drain — static preview</title>
+    <meta name="color-scheme" content="dark" />
+    <style>
+      /* Static rendering of the drain interface, mirroring the exact tokens
+     and metrics of the interactive application (see src/). This file
+     exists only as a quick look; run `npm run dev` for the real,
+     interactive prototype. */
+      :root {
+        --ink-950: #0b0b0b;
+        --ink-900: #111111;
+        --ink-850: #151515;
+        --ink-800: #1c1c1c;
+        --ink-750: #212121;
+        --ln-900: #292929;
+        --ln-700: #363636;
+        --ln-500: #494949;
+        --fg: #f0f0f0;
+        --fg-soft: #b3b3b3;
+        --fg-mute: #929292;
+        --fg-faint: #6e6e6e;
+        --fg-action: #f2f2f2;
+        --fg-onaction: #101010;
+        --seg: #e6e6e6;
+        --seg-paused: #929292;
+        --seg-failed: #878787;
+        --seg-rest: #343434;
+        --err: #e58b85;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        background: #060606;
+        color: var(--fg);
+        font-family:
+          "Inter",
+          "Geist",
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          "Helvetica Neue",
+          Arial,
+          sans-serif;
+        font-size: 14px;
+        line-height: 1.45;
+        -webkit-font-smoothing: antialiased;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .numeric {
+        font-variant-numeric: tabular-nums lining-nums;
+      }
+      .mono {
+        font-family:
+          "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+      svg {
+        display: block;
+      }
+
+      .window {
+        width: 1180px;
+        height: 760px;
+        border: 1px solid #1e1e1e;
+        border-radius: 10px;
+        background: var(--ink-950);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.9);
+      }
+      .titlebar {
+        height: 36px;
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        border-bottom: 1px solid var(--ln-900);
+      }
+      .titlebar .ctrl {
+        width: 46px;
+        height: 36px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .titlebar svg {
+        width: 9px;
+        height: 9px;
+        color: var(--fg-mute);
+      }
+
+      /* ---------- header ---------- */
+      header.hd {
+        height: 68px;
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 0 28px;
+      }
+      .title {
+        font-size: 28px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        color: var(--fg);
+      }
+      .hdiv {
+        width: 1px;
+        height: 22px;
+        background: var(--ln-700);
+        margin: 0 20px;
+      }
+      .rate {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .rate svg {
+        width: 15px;
+        height: 15px;
+        color: var(--fg-soft);
+      }
+      .rate span {
+        font-size: 14px;
+        font-weight: 500;
+        color: var(--fg-soft);
+      }
+      .tools {
+        margin-left: auto;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .iconbtn {
+        width: 32px;
+        height: 32px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--fg-soft);
+        border-radius: 5px;
+      }
+      .iconbtn svg {
+        width: 17px;
+        height: 17px;
+      }
+      .addlink {
+        height: 32px;
+        margin-left: 8px;
+        padding: 0 14px 0 10px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: var(--fg-action);
+        color: var(--fg-onaction);
+        border-radius: 5px;
+        font-size: 13px;
+        font-weight: 500;
+      }
+      .addlink svg {
+        width: 15px;
+        height: 15px;
+      }
+
+      /* ---------- filters ---------- */
+      nav.filters {
+        display: flex;
+        align-items: center;
+        gap: 24px;
+        padding: 2px 28px 12px;
+        border-bottom: 1px solid var(--ln-900);
+        flex: none;
+      }
+      nav.filters button {
+        background: none;
+        border: 0;
+        font: inherit;
+        cursor: pointer;
+        padding: 0;
+        position: relative;
+        display: inline-flex;
+        align-items: baseline;
+        gap: 7px;
+        font-size: 14px;
+        color: var(--fg-mute);
+      }
+      nav.filters button .c {
+        font-size: 12px;
+        color: var(--fg-faint);
+      }
+      nav.filters button.on {
+        color: var(--fg);
+        font-weight: 500;
+      }
+      nav.filters button.on .c {
+        color: var(--fg-soft);
+      }
+      nav.filters button.on::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: -8px;
+        height: 2px;
+        background: var(--fg);
+      }
+      .sort {
+        margin-left: auto;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 13px;
+        color: var(--fg-mute);
+      }
+      .sort svg {
+        width: 15px;
+        height: 15px;
+      }
+
+      .list {
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+      }
+
+      /* ---------- row ---------- */
+      .row {
+        position: relative;
+        border-bottom: 1px solid var(--ln-900);
+      }
+      .row .main {
+        position: relative;
+        display: grid;
+        align-items: center;
+        height: 80px;
+        padding-inline: 28px;
+        box-sizing: border-box;
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        grid-template-areas: "identity progress transfer actions";
+        grid-template-columns: minmax(0, 1.35fr) minmax(120px, 1fr) clamp(
+            112px,
+            12%,
+            160px
+          ) auto;
+        column-gap: 28px;
+      }
+      .ident {
+        grid-area: identity;
+        min-width: 0;
+      }
+      .prog {
+        grid-area: progress;
+        min-width: 0;
+      }
+      .transfer {
+        grid-area: transfer;
+        min-width: 0;
+      }
+      .acts {
+        grid-area: actions;
+        min-width: 0;
+      }
+      /* separators are pseudo-elements on the groups they divide, so they
+     never become grid items and never introduce a track */
+      .prog::before,
+      .transfer::before {
+        content: "";
+        position: absolute;
+        left: -14.5px;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 1px;
+        height: 36px;
+        background: var(--ln-900);
+        pointer-events: none;
+      }
+      .prog,
+      .transfer {
+        position: relative;
+      }
+      .prog-inner {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+        width: 100%;
+      }
+      .row.exp {
+        background: var(--ink-850);
+      }
+      .ident {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+      }
+      .glyph {
+        width: 16px;
+        height: 16px;
+        flex: none;
+      }
+      .idcol {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        min-width: 0;
+      }
+      .idrow {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+      }
+      .chev {
+        width: 14px;
+        height: 14px;
+        flex: none;
+        color: var(--fg-faint);
+      }
+      .chev.up {
+        transform: rotate(180deg);
+      }
+      .name {
+        font-size: 15px;
+        font-weight: 500;
+        letter-spacing: -0.006em;
+        display: flex;
+        min-width: 0;
+      }
+      .name .base {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        min-width: 0;
+      }
+      .name .ext {
+        flex: none;
+      }
+      .name.dl {
+        color: var(--fg);
+      }
+      .name.idle {
+        color: var(--fg-soft);
+      }
+      .size {
+        font-size: 13px;
+        line-height: 1;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .size .a {
+        color: var(--fg-soft);
+      }
+      .size .b {
+        color: var(--fg-faint);
+      }
+      .size .c {
+        color: var(--fg-mute);
+      }
+      .prog-inner {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+        width: 100%;
+      }
+      .pct {
+        min-width: 44px;
+        white-space: nowrap;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        font-size: 14px;
+        font-weight: 500;
+        line-height: 1;
+      }
+      .transfer {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 4px;
+        text-align: right;
+        min-width: 0;
+      }
+      .t1 {
+        font-size: 14px;
+        font-weight: 500;
+        line-height: 1;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        width: 100%;
+      }
+      .t2 {
+        font-size: 13px;
+        line-height: 1;
+        color: var(--fg-mute);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        width: 100%;
+      }
+      .acts {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 4px;
+        flex-wrap: nowrap;
+      }
+      .act {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 28px;
+        padding: 0 8px;
+        border: 0;
+        background: none;
+        font: inherit;
+        font-size: 13px;
+        color: var(--fg-mute);
+        border-radius: 5px;
+        cursor: pointer;
+      }
+      .act svg {
+        width: 16px;
+        height: 16px;
+      }
+      .act.err {
+        color: var(--err);
+      }
+      .ovf {
+        width: 28px;
+        height: 28px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--fg-mute);
+        border-radius: 5px;
+      }
+      .ovf svg {
+        width: 16px;
+        height: 16px;
+      }
+
+      /* ---------- expanded ---------- */
+      .details {
+        display: grid;
+        grid-template-columns: minmax(0, 3fr) 1px minmax(0, 2fr);
+        padding: 4px 28px 24px;
+      }
+      .dleft {
+        min-width: 0;
+        padding-right: 32px;
+      }
+      .drule {
+        width: 1px;
+        background: var(--ln-900);
+      }
+      .dright {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 20px;
+        padding-left: 32px;
+        min-width: 0;
+      }
+      .chartlabels {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 8px;
+      }
+      .chartlabels .l {
+        font-size: 12px;
+        color: var(--fg-soft);
+      }
+      .chartlabels .r {
+        font-size: 12px;
+        color: var(--fg-mute);
+      }
+      .axislabels {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 8px;
+      }
+      .axislabels span {
+        font-family: "Geist Mono", ui-monospace, Menlo, monospace;
+        font-size: 11px;
+        color: var(--fg-faint);
+      }
+      .prop {
+        display: flex;
+        align-items: baseline;
+        gap: 16px;
+        min-width: 0;
+      }
+      .prop .k {
+        width: 92px;
+        flex: none;
+        font-size: 13px;
+        color: var(--fg-mute);
+      }
+      .prop .v {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        font-size: 14px;
+        color: var(--fg);
+      }
+      .prop .v .sub {
+        color: var(--fg-faint);
+        padding: 0 6px;
+      }
+      .prop svg {
+        width: 14px;
+        height: 14px;
+        color: var(--fg-mute);
+        flex: none;
+      }
+
+      .hist-line {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 14px 28px 6px;
+      }
+      .hist-line .rule2 {
+        flex: 1;
+        height: 1px;
+        background: var(--ln-900);
+      }
+      .hist-line .lbl {
+        font-family: "Geist Mono", ui-monospace, Menlo, monospace;
+        font-size: 10px;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--fg-faint);
+      }
+      .hist-line .clr {
+        font-size: 10px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--fg-mute);
+      }
+      .err {
+        color: var(--err);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="window">
+      <div class="titlebar">
+        <div class="ctrl">
+          <svg viewBox="0 0 10 10">
+            <line
+              x1="0.5"
+              y1="5"
+              x2="9.5"
+              y2="5"
+              stroke="currentColor"
+              stroke-width="1"
+            />
+          </svg>
+        </div>
+        <div class="ctrl">
+          <svg viewBox="0 0 10 10">
+            <rect
+              x="0.5"
+              y="0.5"
+              width="9"
+              height="9"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1"
+            />
+          </svg>
+        </div>
+        <div class="ctrl">
+          <svg viewBox="0 0 10 10">
+            <path d="M1 1l8 8M9 1L1 9" stroke="currentColor" stroke-width="1" />
+          </svg>
+        </div>
+      </div>
+
+      <!-- header: Downloads │ ↓ 11.2 MB/s ......... ⌕ ⋯ + Add link -->
+      <header class="hd">
+        <span class="title">Downloads</span>
+        <span class="hdiv"></span>
+        <span class="rate">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+          >
+            <path d="M12 5v14M6 13l6 6 6-6" />
+          </svg>
+          <span class="numeric">11.2 MB/s</span>
+        </span>
+        <div class="tools">
+          <span class="iconbtn"
+            ><svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+            >
+              <circle cx="11" cy="11" r="7" />
+              <path d="M16.5 16.5 21 21" /></svg
+          ></span>
+          <span class="iconbtn"
+            ><svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+            >
+              <circle cx="5" cy="12" r="1" />
+              <circle cx="12" cy="12" r="1" />
+              <circle cx="19" cy="12" r="1" /></svg
+          ></span>
+          <span class="addlink">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.1"
+            >
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            Add link
+          </span>
+        </div>
+      </header>
+
+      <!-- status navigation -->
+      <nav class="filters">
+        <button class="on">All <span class="c numeric">7</span></button>
+        <button>Active <span class="c numeric">2</span></button>
+        <button>Queued <span class="c numeric">1</span></button>
+        <button>Paused <span class="c numeric">2</span></button>
+        <button>Failed <span class="c numeric">1</span></button>
+        <button>Completed <span class="c numeric">1</span></button>
+        <span class="sort">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+          >
+            <path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3" />
+          </svg>
+          Sort
+        </span>
+      </nav>
+
+      <div class="list">
+        <!-- 01 — downloading, EXPANDED -->
+        <div class="row exp">
+          <div class="main">
+            <div class="ident">
+              <svg
+                class="chev up"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.1"
+              >
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+              <svg
+                class="glyph"
+                viewBox="0 0 16 16"
+                style="color: var(--fg-soft)"
+              >
+                <path
+                  d="M3.25 1.75h6.1L13.25 5.6v8.65h-10z"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.3"
+                  opacity=".6"
+                />
+                <path
+                  d="M9.35 1.75v3.85h3.9"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.3"
+                  opacity=".4"
+                />
+                <text
+                  x="7.75"
+                  y="11.9"
+                  text-anchor="middle"
+                  font-size="5.4"
+                  font-family="monospace"
+                  fill="currentColor"
+                  opacity=".92"
+                >
+                  ZIP
+                </text>
+              </svg>
+              <div class="idcol">
+                <div class="idrow">
+                  <span class="name dl"
+                    ><span class="base">Atlas_4K_Textures</span
+                    ><span class="ext">.zip</span></span
+                  >
+                </div>
+                <div class="size numeric">
+                  <span class="a">1.44 GB</span
+                  ><span class="b"> of 2.40 GB</span>
+                </div>
+              </div>
+            </div>
+            <div class="prog">
+              <div class="prog-inner">
+                <svg
+                  width="197.5"
+                  height="14"
+                  viewBox="0 0 197.5 14"
+                  id="seg-60"
+                  style="max-width: 100%"
+                ></svg>
+                <span class="pct numeric" style="color: var(--fg)">60%</span>
+              </div>
+            </div>
+            <div class="transfer">
+              <span class="t1 numeric" style="color: var(--fg)">8.0 MB/s</span>
+              <span class="t2 numeric">2 min left</span>
+            </div>
+            <div class="acts">
+              <button class="act">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                >
+                  <rect x="6" y="5" width="4" height="14" rx="1" />
+                  <rect x="14" y="5" width="4" height="14" rx="1" /></svg
+                >Pause
+              </button>
+              <span class="ovf"
+                ><svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                >
+                  <circle cx="5" cy="12" r="1" />
+                  <circle cx="12" cy="12" r="1" />
+                  <circle cx="19" cy="12" r="1" /></svg
+              ></span>
+            </div>
+          </div>
+
+          <div class="details">
+            <div class="dleft">
+              <div class="chartlabels">
+                <span class="l">Transfer speed</span
+                ><span class="r">Last 60 seconds</span>
+              </div>
+              <svg
+                id="chart"
+                width="620"
+                height="92"
+                viewBox="0 0 620 92"
+                preserveAspectRatio="none"
+              ></svg>
+              <div class="axislabels"><span>-60s</span><span>Now</span></div>
+            </div>
+            <span class="drule"></span>
+            <div class="dright">
+              <div class="prop">
+                <span class="k">Source</span
+                ><span class="v"
+                  ><span>cdn.textura.studio</span>
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.75"
+                  >
+                    <rect x="9" y="9" width="11" height="11" rx="2" />
+                    <path d="M5 15V5a1 1 0 0 1 1-1h10" /></svg
+                ></span>
+              </div>
+              <div class="prop">
+                <span class="k">Save to</span
+                ><span class="v"
+                  ><span>nora <span class="sub">/</span> Downloads</span>
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.75"
+                  >
+                    <path
+                      d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3l2 2.5h6A2.5 2.5 0 0 1 19 10v6a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 3 16z"
+                    /></svg
+                ></span>
+              </div>
+              <div class="prop">
+                <span class="k">Connections</span
+                ><span class="v numeric">8 of 8</span>
+              </div>
+              <div class="prop">
+                <span class="k">Speed limit</span
+                ><span class="v"
+                  ><span>Unlimited</span>
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.75"
+                  >
+                    <path d="M6 9l6 6 6-6" /></svg
+                ></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 02 — downloading -->
+        <div class="row">
+          <div class="main">
+            <div class="ident">
+              <svg
+                class="chev"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.1"
+              >
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+              <svg
+                class="glyph"
+                viewBox="0 0 16 16"
+                style="color: var(--fg-soft)"
+              >
+                <path
+                  d="M3.25 1.75h6.1L13.25 5.6v8.65h-10z"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.3"
+                  opacity=".6"
+                />
+                <path
+                  d="M9.35 1.75v3.85h3.9"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.3"
+                  opacity=".4"
+                />
+                <text
+                  x="7.75"
+                  y="11.9"
+                  text-anchor="middle"
+                  font-size="5.4"
+                  font-family="monospace"
+                  fill="currentColor"
+                  opacity=".92"
+                >
+                  MP4
+                </text>
+              </svg>
+              <div class="idcol">
+                <div class="idrow">
+                  <span class="name dl"
+                    ><span class="base">Documentary_2160p</span
+                    ><span class="ext">.mp4</span></span
+                  >
+                </div>
+                <div class="size numeric">
+                  <span class="a">1.56 GB</span
+                  ><span class="b"> of 4.60 GB</span>
+                </div>
+              </div>
+            </div>
+            <div class="prog">
+              <div class="prog-inner">
+                <svg
+                  width="197.5"
+                  height="14"
+                  viewBox="0 0 197.5 14"
+                  id="seg-34"
+                ></svg>
+                <span class="pct numeric" style="color: var(--fg)">34%</span>
+              </div>
+            </div>
+            <div class="transfer">
+              <span class="t1 numeric" style="color: var(--fg)">3.2 MB/s</span>
+              <span class="t2 numeric">15 min left</span>
+            </div>
+            <div class="acts">
+              <button class="act">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                >
+                  <rect x="6" y="5" width="4" height="14" rx="1" />
+                  <rect x="14" y="5" width="4" height="14" rx="1" /></svg
+                >Pause
+              </button>
+              <span class="ovf"
+                ><svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                >
+                  <circle cx="5" cy="12" r="1" />
+                  <circle cx="12" cy="12" r="1" />
+                  <circle cx="19" cy="12" r="1" /></svg
+              ></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 03 — failed -->
+        <div class="row">
+          <div class="main">
+            <div class="ident">
+              <svg
+                class="chev"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.1"
+              >
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+              <svg
+                class="glyph"
+                viewBox="0 0 16 16"
+                style="color: var(--fg-mute)"
+              >
+                <path
+                  d="M3.25 1.75h6.1L13.25 5.6v8.65h-10z"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.3"
+                  opacity=".6"
+                />
+                <path
+                  d="M9.35 1.75v3.85h3.9"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.3"
+                  opacity=".4"
+                />
+                <text
+                  x="7.75"
+                  y="11.9"
+                  text-anchor="middle"
+                  font-size="5.4"
+                  font-family="monospace"
+                  fill="currentColor"
+                  opacity=".92"
+                >
+                  7Z
+                </text>
+              </svg>
+              <div class="idcol">
+                <div class="idrow">
+                  <span class="name dl"
+                    ><span class="base">Studio_Assets</span
+                    ><span class="ext">.7z</span></span
+                  >
+                </div>
+                <div class="size numeric">
+                  <span class="a">310 MB</span
+                  ><span class="b"> of 1.80 GB</span>
+                </div>
+              </div>
+            </div>
+            <div class="prog">
+              <div class="prog-inner">
+                <svg
+                  width="197.5"
+                  height="14"
+                  viewBox="0 0 197.5 14"
+                  id="seg-17"
+                ></svg>
+                <span class="pct numeric" style="color: var(--fg-soft)"
+                  >17%</span
+                >
+              </div>
+            </div>
+            <div class="transfer">
+              <span class="t1 err">Connection interrupted</span>
+              <span class="t2 numeric">1 retry spent</span>
+            </div>
+            <div class="acts">
+              <button class="act err">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                >
+                  <path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6" /></svg
+                >Retry
+              </button>
+              <span class="ovf"
+                ><svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                >
+                  <circle cx="5" cy="12" r="1" />
+                  <circle cx="12" cy="12" r="1" />
+                  <circle cx="19" cy="12" r="1" /></svg
+              ></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 04 — queued -->
+        <div class="row">
+          <div class="main">
+            <div class="ident">
+              <svg
+                class="chev"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.1"
+              >
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+              <svg
+                class="glyph"
+                viewBox="0 0 16 16"
+                style="color: var(--fg-faint)"
+              >
+                <path
+                  d="M3.25 1.75h6.1L13.25 5.6v8.65h-10z"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.3"
+                  opacity=".6"
+                />
+                <path
+                  d="M9.35 1.75v3.85h3.9"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.3"
+                  opacity=".4"
+                />
+                <text
+                  x="7.75"
+                  y="11.9"
+                  text-anchor="middle"
+                  font-size="5.4"
+                  font-family="monospace"
+                  fill="currentColor"
+                  opacity=".92"
+                >
+                  ZIP
+                </text>
+              </svg>
+              <div class="idcol">
+                <div class="idrow">
+                  <span class="name idle"
+                    ><span class="base">Design_Resources</span
+                    ><span class="ext">.zip</span></span
+                  >
+                </div>
+                <div class="size numeric"><span class="c">780 MB</span></div>
+              </div>
+            </div>
+            <div class="prog">
+              <div class="prog-inner">
+                <svg
+                  width="197.5"
+                  height="14"
+                  viewBox="0 0 197.5 14"
+                  id="seg-0"
+                ></svg>
+                <span class="pct numeric" style="color: var(--fg-mute)"
+                  >1st</span
+                >
+              </div>
+            </div>
+            <div class="transfer">
+              <span class="t1" style="color: var(--fg-soft)">Queued</span>
+              <span class="t2">Up next</span>
+            </div>
+            <div class="acts">
+              <button class="act">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                >
+                  <path d="M8 5l11 7-11 7z" /></svg
+                >Start
+              </button>
+              <span class="ovf"
+                ><svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                >
+                  <circle cx="5" cy="12" r="1" />
+                  <circle cx="12" cy="12" r="1" />
+                  <circle cx="19" cy="12" r="1" /></svg
+              ></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 05 — paused -->
+        <div class="row">
+          <div class="main">
+            <div class="ident">
+              <svg
+                class="chev"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.1"
+              >
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+              <svg
+                class="glyph"
+                viewBox="0 0 16 16"
+                style="color: var(--fg-faint)"
+              >
+                <path
+                  d="M3.25 1.75h6.1L13.25 5.6v8.65h-10z"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.3"
+                  opacity=".6"
+                />
+                <path
+                  d="M9.35 1.75v3.85h3.9"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.3"
+                  opacity=".4"
+                />
+                <text
+                  x="7.75"
+                  y="11.9"
+                  text-anchor="middle"
+                  font-size="5.4"
+                  font-family="monospace"
+                  fill="currentColor"
+                  opacity=".92"
+                >
+                  PDF
+                </text>
+              </svg>
+              <div class="idcol">
+                <div class="idrow">
+                  <span class="name idle"
+                    ><span class="base">Architecture_Archive</span
+                    ><span class="ext">.pdf</span></span
+                  >
+                </div>
+                <div class="size numeric">
+                  <span class="a">564 MB</span
+                  ><span class="b"> of 1.20 GB</span>
+                </div>
+              </div>
+            </div>
+            <div class="prog">
+              <div class="prog-inner">
+                <svg
+                  width="197.5"
+                  height="14"
+                  viewBox="0 0 197.5 14"
+                  id="seg-47"
+                ></svg>
+                <span class="pct numeric" style="color: var(--fg-soft)"
+                  >47%</span
+                >
+              </div>
+            </div>
+            <div class="transfer">
+              <span class="t1" style="color: var(--fg-soft)">Paused</span>
+              <span class="t2">limit 4.0 MB/s</span>
+            </div>
+            <div class="acts">
+              <button class="act">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                >
+                  <path d="M8 5l11 7-11 7z" /></svg
+                >Resume
+              </button>
+              <span class="ovf"
+                ><svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                >
+                  <circle cx="5" cy="12" r="1" />
+                  <circle cx="12" cy="12" r="1" />
+                  <circle cx="19" cy="12" r="1" /></svg
+              ></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 06 — paused, unknown size -->
+        <div class="row">
+          <div class="main">
+            <div class="ident">
+              <svg
+                class="chev"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.1"
+              >
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+              <svg
+                class="glyph"
+                viewBox="0 0 16 16"
+                style="color: var(--fg-faint)"
+              >
+                <path
+                  d="M3.25 1.75h6.1L13.25 5.6v8.65h-10z"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.3"
+                  opacity=".6"
+                />
+                <path
+                  d="M9.35 1.75v3.85h3.9"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.3"
+                  opacity=".4"
+                />
+                <text
+                  x="7.75"
+                  y="11.9"
+                  text-anchor="middle"
+                  font-size="5.4"
+                  font-family="monospace"
+                  fill="currentColor"
+                  opacity=".92"
+                >
+                  FLAC
+                </text>
+              </svg>
+              <div class="idcol">
+                <div class="idrow">
+                  <span class="name idle"
+                    ><span class="base">Field_Recordings_Vol_3</span
+                    ><span class="ext">.flac</span></span
+                  >
+                </div>
+                <div class="size numeric">
+                  <span class="a">620 MB</span
+                  ><span class="b"> downloaded</span>
+                </div>
+              </div>
+            </div>
+            <div class="prog">
+              <div class="prog-inner">
+                <svg
+                  width="197.5"
+                  height="14"
+                  viewBox="0 0 197.5 14"
+                  id="seg-ind"
+                ></svg>
+                <span class="pct numeric" style="color: var(--fg-mute)">—</span>
+              </div>
+            </div>
+            <div class="transfer">
+              <span class="t1" style="color: var(--fg-soft)">Paused</span>
+              <span class="t2">not transferring</span>
+            </div>
+            <div class="acts">
+              <button class="act">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                >
+                  <path d="M8 5l11 7-11 7z" /></svg
+                >Resume
+              </button>
+              <span class="ovf"
+                ><svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                >
+                  <circle cx="5" cy="12" r="1" />
+                  <circle cx="12" cy="12" r="1" />
+                  <circle cx="19" cy="12" r="1" /></svg
+              ></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hist-line">
+          <span class="lbl">Completed</span>
+          <span class="rule2"></span>
+          <span class="clr">Clear</span>
+        </div>
+
+        <!-- 07 — completed -->
+        <div class="row">
+          <div class="main">
+            <div class="ident">
+              <svg
+                class="chev"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.1"
+              >
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+              <svg
+                class="glyph"
+                viewBox="0 0 16 16"
+                style="color: var(--fg-mute)"
+              >
+                <path
+                  d="M3.25 1.75h6.1L13.25 5.6v8.65h-10z"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.3"
+                  opacity=".6"
+                />
+                <path
+                  d="M9.35 1.75v3.85h3.9"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.3"
+                  opacity=".4"
+                />
+                <text
+                  x="7.75"
+                  y="11.9"
+                  text-anchor="middle"
+                  font-size="5.4"
+                  font-family="monospace"
+                  fill="currentColor"
+                  opacity=".92"
+                >
+                  ZIP
+                </text>
+              </svg>
+              <div class="idcol">
+                <div class="idrow">
+                  <span class="name idle"
+                    ><span class="base">Geist_Font_Family</span
+                    ><span class="ext">.zip</span></span
+                  >
+                </div>
+                <div class="size numeric"><span class="c">42.8 MB</span></div>
+              </div>
+            </div>
+            <div class="prog">
+              <div class="prog-inner">
+                <svg
+                  width="197.5"
+                  height="14"
+                  viewBox="0 0 197.5 14"
+                  id="seg-100"
+                ></svg>
+                <span class="pct numeric" style="color: var(--fg-mute)"
+                  >100%</span
+                >
+              </div>
+            </div>
+            <div class="transfer">
+              <span class="t1" style="color: var(--fg-soft)">Completed</span>
+              <span class="t2 numeric">19:52</span>
+            </div>
+            <div class="acts">
+              <button class="act">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                >
+                  <path
+                    d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3l2 2.5h6A2.5 2.5 0 0 1 19 10v6a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 3 16z"
+                  /></svg
+                >Show in folder
+              </button>
+              <span class="ovf"
+                ><svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                >
+                  <circle cx="5" cy="12" r="1" />
+                  <circle cx="12" cy="12" r="1" />
+                  <circle cx="19" cy="12" r="1" /></svg
+              ></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      /* The segmented indicator and the speed graph use the same geometry and
+   seeded mathematics as the application (src/components/SegmentedProgress.tsx
+   and src/engine/seed.ts), so this page mirrors the real screen. */
+      (function () {
+        var SEG_N = 40,
+          SEG_W = 2.5,
+          SEG_GAP = 2.5,
+          SEG_H = 14,
+          PITCH = SEG_W + SEG_GAP;
+
+        function segments(id, filledExact, complete, remaining, indeterminate) {
+          var svg = document.getElementById(id);
+          var whole = Math.floor(filledExact),
+            frac = filledExact - whole;
+          for (var i = 0; i < SEG_N; i++) {
+            var fill = i < whole ? complete : remaining;
+            if (i === whole && frac > 0.01) {
+              var bg = document.createElementNS(
+                "http://www.w3.org/2000/svg",
+                "rect",
+              );
+              bg.setAttribute("x", i * PITCH);
+              bg.setAttribute("y", 0);
+              bg.setAttribute("width", SEG_W);
+              bg.setAttribute("height", SEG_H);
+              bg.setAttribute("fill", remaining);
+              svg.appendChild(bg);
+              var h = Math.max(1, frac * SEG_H);
+              var fg = document.createElementNS(
+                "http://www.w3.org/2000/svg",
+                "rect",
+              );
+              fg.setAttribute("x", i * PITCH);
+              fg.setAttribute("y", SEG_H - h);
+              fg.setAttribute("width", SEG_W);
+              fg.setAttribute("height", h);
+              fg.setAttribute("fill", complete);
+              svg.appendChild(fg);
+              continue;
+            }
+            var r = document.createElementNS(
+              "http://www.w3.org/2000/svg",
+              "rect",
+            );
+            r.setAttribute("x", i * PITCH);
+            r.setAttribute("y", 0);
+            r.setAttribute("width", SEG_W);
+            r.setAttribute("height", SEG_H);
+            r.setAttribute("fill", fill);
+            if (indeterminate) {
+              r.style.animation = "segpulse 1900ms ease-in-out infinite";
+              r.style.animationDelay = (i % 10) * 90 + "ms";
+            }
+            svg.appendChild(r);
+          }
+        }
+        var st = document.createElement("style");
+        st.textContent =
+          "@keyframes segpulse{0%,100%{opacity:.25}50%{opacity:.6}}";
+        document.head.appendChild(st);
+
+        segments("seg-60", 0.6 * SEG_N, "#E6E6E6", "#343434", false);
+        segments("seg-34", 0.34 * SEG_N, "#E6E6E6", "#343434", false);
+        segments("seg-17", 0.17 * SEG_N, "#878787", "#343434", false);
+        segments("seg-0", 0, "#6E6E6E", "#2A2A2A", false);
+        segments("seg-47", 0.47 * SEG_N, "#929292", "#343434", false);
+        segments("seg-100", SEG_N, "#E6E6E6", "#343434", false);
+        segments("seg-ind", 0, "#E6E6E6", "#343434", true);
+
+        /* ---- the transfer-speed graph: 80 strokes, line, current marker ---- */
+        var W = 620,
+          H = 92,
+          N = 80,
+          BASE = H - 1,
+          HEAD = 6;
+        var svg = document.getElementById("chart");
+        function mulberry32(seed) {
+          var a = seed >>> 0;
+          return function () {
+            a |= 0;
+            a = (a + 0x6d2b79f5) | 0;
+            var t = Math.imul(a ^ (a >>> 15), 1 | a);
+            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+          };
+        }
+        var rnd = mulberry32(20261227 * 7 + 13);
+        var p1 = rnd() * Math.PI * 2,
+          p2 = rnd() * Math.PI * 2;
+        var dipAt = N * (0.28 + rnd() * 0.36),
+          dipW = 4 + rnd() * 5;
+        var raw = [];
+        for (var i = 0; i < N; i++) {
+          var v =
+            1 +
+            0.14 * Math.sin(i * 0.09 + p1) +
+            0.07 * Math.sin(i * 0.031 + p2);
+          v *= 1 - 0.5 * Math.exp(-Math.pow((i - dipAt) / dipW, 2));
+          raw.push(Math.max(0.05, v * (1 + (rnd() * 2 - 1) * 0.045)));
+        }
+        var k = 8,
+          tail = raw.slice(-k),
+          avg = 0;
+        for (var t2 = 0; t2 < k; t2++) avg += tail[t2];
+        avg /= k;
+        for (var j = N - k; j < N; j++)
+          raw[j] *= 1 + (1 / avg - 1) * ((j - (N - k)) / (k - 1));
+        var max = 0;
+        for (var m = 0; m < N; m++) if (raw[m] > max) max = raw[m];
+        max *= 1.15;
+        var mag = Math.pow(10, Math.floor(Math.log10(max)));
+        max = Math.ceil(max / mag) * mag;
+
+        function yFor(s) {
+          return BASE - Math.max(1, (s / max) * (H - 1 - HEAD));
+        }
+
+        var base = document.createElementNS(
+          "http://www.w3.org/2000/svg",
+          "rect",
+        );
+        base.setAttribute("x", 0);
+        base.setAttribute("y", BASE);
+        base.setAttribute("width", W);
+        base.setAttribute("height", 1);
+        base.setAttribute("fill", "#404040");
+        svg.appendChild(base);
+
+        var d = "";
+        for (var s = 0; s < N; s++) {
+          var x = (s / N) * W,
+            y = yFor(raw[s]);
+          var r = document.createElementNS(
+            "http://www.w3.org/2000/svg",
+            "rect",
+          );
+          r.setAttribute("x", x);
+          r.setAttribute("y", y);
+          r.setAttribute("width", 1.5);
+          r.setAttribute("height", BASE - y);
+          r.setAttribute("fill", "#858585");
+          svg.appendChild(r);
+          d += (s === 0 ? "M" : "L") + x + "," + y;
+        }
+        var line = document.createElementNS(
+          "http://www.w3.org/2000/svg",
+          "path",
+        );
+        line.setAttribute("d", d);
+        line.setAttribute("fill", "none");
+        line.setAttribute("stroke", "#D8D8D8");
+        line.setAttribute("stroke-width", 1);
+        line.setAttribute("stroke-linejoin", "round");
+        line.setAttribute("stroke-linecap", "round");
+        svg.appendChild(line);
+
+        var marker = document.createElementNS(
+          "http://www.w3.org/2000/svg",
+          "circle",
+        );
+        marker.setAttribute("cx", ((N - 1) / N) * W);
+        marker.setAttribute("cy", yFor(raw[N - 1]));
+        marker.setAttribute("r", 2.75);
+        marker.setAttribute("fill", "#F2F2F2");
+        svg.appendChild(marker);
+      })();
+    </script>
+  </body>
+</html>

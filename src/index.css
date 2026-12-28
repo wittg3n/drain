@@ -1,0 +1,616 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+  drain — design tokens.
+
+  A unified system: Swiss-inspired minimalism, technical precision,
+  a strictly monochromatic palette. Luminance carries hierarchy; the
+  only chromatic value is one restrained desaturated red reserved for
+  error indication. Every color, spacing step and transition used by
+  the interface resolves to a token declared here.
+*/
+
+:root {
+  /* Surfaces */
+  --ink-950: #0b0b0b; /* application background · default row */
+  --ink-900: #111111; /* dialog background */
+  --ink-850: #151515; /* expanded row background */
+  --ink-800: #1c1c1c; /* hover surface */
+  --ink-750: #212121; /* interactive surface */
+
+  /* Borders */
+  --ln-900: #292929; /* subtle divider */
+  --ln-700: #363636; /* standard border */
+  --ln-500: #494949; /* input border */
+
+  /* Text */
+  --fg: #f0f0f0; /* primary text */
+  --fg-soft: #b3b3b3; /* secondary text */
+  --fg-mute: #929292; /* muted text */
+  --fg-faint: #6e6e6e; /* disabled, placeholder */
+  --fg-action: #f2f2f2; /* primary button */
+  --fg-onaction: #101010;
+
+  /* Data */
+  --data: #343434; /* remaining progress segments */
+  --seg: #e6e6e6; /* completed progress segments */
+  --err: #e58b85; /* error indication */
+
+  /* Geometry — 4px base unit */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+
+  /* Motion */
+  --t-hover: 120ms;
+  --t-expand: 200ms;
+  --t-collapse: 180ms;
+  --t-dialog: 180ms;
+  --t-dropdown: 130ms;
+  --t-chevron: 160ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  color-scheme: dark;
+}
+
+* {
+  border-color: var(--ln-900);
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background: var(--ink-950);
+  color: var(--fg);
+  font-family:
+    "Inter",
+    "Geist",
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  font-feature-settings:
+    "tnum" 1,
+    "cv01" 1;
+}
+
+/* Dynamic figures never wobble. */
+.numeric {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+::selection {
+  background: #2e2e2e;
+  color: var(--fg);
+}
+
+/* Hairline scrollbars, quiet by default */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: #232323;
+  border: 3px solid transparent;
+  background-clip: content-box;
+  border-radius: 8px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #333333;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Focus: a single hairline ring, never a colorful glow */
+:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 1px var(--ink-950),
+    0 0 0 2px var(--ln-500);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--fg-faint);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+@keyframes av-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes av-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+/*
+  av-rise animates `transform`, so it may only ever be applied to an
+  element that is not also using transform to position itself. The dialog
+  panel uses dialog-in/out instead, which is why those exist.
+*/
+@keyframes av-rise {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes dialog-out {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+}
+
+/*
+  ==================================================================
+  Dialog layout.
+  The layer centres; the panel animates. Keeping these on separate
+  elements is what makes the panel's transform free to animate without
+  overriding its own centering.
+  ==================================================================
+*/
+.dialog-layer {
+  position: fixed;
+  inset: var(--app-titlebar-inset, 0px) 0 0;
+  z-index: 50;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  place-items: center;
+  box-sizing: border-box;
+  padding: clamp(12px, 2.5vw, 24px);
+  /* the layer itself must never take a transform or an animation */
+}
+
+.dialog-panel {
+  position: relative;
+  inset: auto;
+  translate: none;
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+
+.dialog-body {
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+@keyframes av-toast {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes av-seg-pulse {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 0.6;
+  }
+}
+
+.av-fade-in {
+  animation: av-fade-in var(--t-dialog) var(--ease-out) both;
+}
+.av-rise {
+  animation: av-rise var(--t-expand) var(--ease-out) both;
+}
+.av-toast {
+  animation: av-toast var(--t-dialog) var(--ease-out) both;
+}
+
+/*
+  Motion preference.
+
+  ONE attribute on the root element drives every CSS animation in the app,
+  and the same value drives the motion library (see MotionPreference in
+  uiStore). CSS and the library therefore cannot disagree.
+
+    data-motion="full"     every effect runs (the default)
+    data-motion="reduced"  choreography is dropped; state stays legible
+
+  This replaces a blanket `@media (prefers-reduced-motion: reduce)` rule
+  with `!important` on `*`. That rule followed the OS unconditionally, so
+  on a machine with "reduce motion" set at the OS level — the default on
+  many Windows configurations — every animation in the app, including the
+  dialog entrance, the row expansion and the segmented fill, was
+  suppressed with no way to override it from inside the app. The system
+  preference is still honoured, but through the explicit "System" mode
+  rather than as an unoverridable global.
+
+  Note the reduced durations are small but non-zero: a 0.01ms duration
+  makes an element jump, whereas ~90ms still reads as a state change
+  without any travel.
+*/
+[data-motion="reduced"] *,
+[data-motion="reduced"] *::before,
+[data-motion="reduced"] *::after {
+  animation-duration: 90ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 90ms !important;
+}
+
+/* Nothing should ever travel: a user who asked for less motion gets
+   opacity changes and state swaps, not sliding or scaling. */
+[data-motion="reduced"] .av-rise,
+[data-motion="reduced"] .dialog-panel {
+  animation-name: av-fade-in !important;
+}
+[data-motion="reduced"] [data-state="open"].dialog-panel {
+  animation-name: av-fade-in !important;
+}
+[data-motion="reduced"] [data-state="closed"].dialog-panel {
+  animation-name: av-fade-out !important;
+}
+
+/* Utilities used across the interface */
+.hairline-t {
+  border-top: 1px solid var(--ln-900);
+}
+.hairline-b {
+  border-bottom: 1px solid var(--ln-900);
+}
+
+/*
+  Column and section visibility is driven by the application window's own
+  width — not the browser viewport — so the layout behaves identically when
+  the desktop window is resized (720px minimum) and when the prototype's
+  frame is dragged smaller inside a larger browser tab.
+
+  Secondary metadata compresses before anything essential hides: the
+  segmented progress, the percentage, the filename, the primary action and
+  the overflow always survive at every supported size.
+*/
+.av-window,
+.av-app-root {
+  container-type: inline-size;
+}
+
+/* ==================================================================
+   The download row.
+   Four explicit areas, four children, no implicit tracks. The drag
+   gutter is taken out of flow into the row's own padding, and the two
+   hairline separators are pseudo-elements on the groups they divide —
+   so no separator can ever become a grid item or introduce a track.
+   ================================================================== */
+.av-row-grid {
+  /*
+    Five tracks, in this order: file identity, the segmented bar, the
+    percentage, the status column, the two action slots.
+
+    Every track is `minmax(0, …)` or a fixed length. Nothing is `auto` or
+    `max-content`, because a track sized to its content moves the moment a
+    row's text changes width — a long error, a three-digit percentage, a
+    wider action label — and that is how rows end up misaligned with each
+    other. The bar and the percentage are separate tracks of the same
+    template rather than one flexible cell, so the bar always ends on the
+    same line whatever the percentage reads.
+
+    One variable drives the column gap and the separator offsets, so a
+    separator can never drift from the space it divides. The values are
+    stepped by the container queries below rather than derived from the
+    viewport, so a nested component never sizes itself against the window.
+  */
+  --row-gap: 28px;
+  --row-pad: 28px;
+  --bar-min: 96px;
+  --pct-w: 4.5rem;
+  --status-w: 9rem;
+  --act-btn-w: 3.75rem; /* the primary action's stable slot */
+  --act-overflow: 1.75rem; /* the overflow control's stable slot */
+  --act-w: calc(var(--act-btn-w) + var(--act-overflow) + 4px);
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1.4fr)
+    minmax(var(--bar-min), 1fr)
+    var(--pct-w)
+    var(--status-w)
+    var(--act-w);
+  align-items: center;
+  column-gap: var(--row-gap);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  /* The same gutter the header, the filter line and the section headings
+     use, so every surface shares one content boundary. */
+  padding-inline: var(--row-pad);
+  box-sizing: border-box;
+}
+
+.av-cell-identity {
+  grid-column: 1;
+  min-width: 0;
+}
+
+.av-cell-bar {
+  grid-column: 2;
+  position: relative;
+  min-width: 0;
+}
+
+.av-cell-pct {
+  grid-column: 3;
+  min-width: 0;
+  text-align: right;
+}
+
+.av-cell-status {
+  grid-column: 4;
+  min-width: 0;
+}
+
+.av-cell-actions {
+  grid-column: 5;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+
+/* The two action slots.
+   Both always exist, and both have a width that does not depend on what
+   they happen to contain. The primary button fills its slot exactly, so
+   a row reading "Show in folder" and a row reading "Retry" put their
+   buttons at the same x — without this, a label-length difference moves
+   the button's centre by tens of pixels between rows. Labels still appear
+   where the slot is wide enough; where it is not, the icon stands alone
+   and the accessible name and tooltip carry the meaning. */
+.av-slot-primary,
+.av-slot-overflow {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+
+.av-slot-primary {
+  width: var(--act-btn-w);
+  justify-content: center;
+}
+
+.av-slot-overflow {
+  width: var(--act-overflow);
+  justify-content: flex-end;
+}
+
+.av-act-btn {
+  width: 100%;
+  min-width: 0;
+}
+
+/* The label ellipsizes inside its fixed slot rather than widening it. */
+.av-col-act-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+/* Numbers never reflow the column they sit in. */
+.av-progress-pct {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1;
+  text-align: right;
+  display: block;
+  width: 100%;
+}
+
+/* A state word fading in place rather than being swapped out and back —
+   the old and new labels never overlap, and nothing reflows. */
+@keyframes av-label-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.av-fade-label {
+  animation: av-label-in 140ms var(--ease-out) both;
+}
+
+/* The separator between the identity column and the bar, drawn on the
+   bar cell's leading edge so it belongs to a group rather than sitting
+   between two of them as its own grid item. It sits outside the bar's
+   fill, never crossing it. */
+.av-cell-bar::before {
+  content: "";
+  position: absolute;
+  left: calc(-0.5 * var(--row-gap) - 0.5px);
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1px;
+  height: 36px;
+  background: var(--ln-900);
+  pointer-events: none;
+}
+
+/*
+  The drag gutter is absolutely positioned inside the row's leading
+  padding, so it occupies no grid track and its presence or absence can
+  never shift a column.
+*/
+.av-drag-gutter {
+  position: absolute;
+  left: 6px;
+  top: 0;
+  bottom: 0;
+  width: 14px;
+  display: flex;
+  align-items: center;
+}
+
+/*
+  The scrolling list reserves the scrollbar's width at all times, so a
+  row's geometry is identical whether or not the list happens to be
+  scrollable. Without this, every column shifts by the scrollbar width
+  the moment a download is added and the list overflows.
+*/
+.av-list {
+  scrollbar-gutter: stable;
+}
+
+/* ==================================================================
+   Responsive row behaviour — container-driven, never viewport-driven.
+   ================================================================== */
+
+/* Large desktop: give the bar more room and keep the information groups
+   near each other rather than stretched apart. The track COUNT and ORDER
+   never change, so every row stays on the same lines at every width. */
+@container (min-width: 1400px) {
+  .av-row-grid {
+    grid-template-columns:
+      minmax(0, 1.5fr)
+      minmax(220px, 1fr)
+      var(--pct-w)
+      var(--status-w)
+      var(--act-w);
+  }
+}
+
+/* Standard desktop: unchanged defaults between 1100px and 1400px. */
+
+/* Compact desktop: tighten the gutters, then the fixed tracks. */
+@container (max-width: 1100px) {
+  .av-row-grid {
+    --row-gap: 20px;
+    --row-pad: 24px;
+  }
+}
+
+@container (max-width: 980px) {
+  .av-row-grid {
+    --row-gap: 16px;
+    --row-pad: 20px;
+    --bar-min: 72px;
+    --status-w: 7.5rem;
+    grid-template-columns:
+      minmax(0, 1.25fr)
+      minmax(var(--bar-min), 1fr)
+      var(--pct-w)
+      var(--status-w)
+      var(--act-w);
+  }
+  /* The expanded properties stack beneath the chart. */
+  .av-details-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 20px !important;
+  }
+  .av-details-rule {
+    display: none;
+  }
+  .av-details-props {
+    padding-left: 0 !important;
+  }
+  .av-details-chart {
+    padding-right: 0 !important;
+  }
+}
+
+/* Below ~860px the action sheds its label; the icon and its tooltip
+   carry the meaning. The slot keeps its width so the overflow control
+   does not move. */
+@container (max-width: 860px) {
+  .av-col-act-label {
+    display: none;
+  }
+  .av-row-grid {
+    --act-btn-w: 3.25rem;
+  }
+}
+
+/* Below ~720px the secondary status line goes; the state word stays. */
+@container (max-width: 720px) {
+  .av-col-eta {
+    display: none;
+  }
+}
+
+/* Smallest supported window: the status column narrows to just its word
+   and the identity column takes the remainder. The bar, the percentage
+   and both action slots keep their tracks, so the geometry every other
+   row uses still applies. */
+@container (max-width: 620px) {
+  .av-row-grid {
+    --row-gap: 12px;
+    --row-pad: 16px;
+    --bar-min: 56px;
+    --pct-w: 3.75rem;
+    --status-w: 5.5rem;
+    grid-template-columns:
+      minmax(0, 1fr)
+      minmax(var(--bar-min), 0.9fr)
+      var(--pct-w)
+      var(--status-w)
+      var(--act-w);
+  }
+  /* The secondary line under the filename goes last of all, after every
+     other compression has been applied. */
+  .av-col-size {
+    display: none;
+  }
+}
