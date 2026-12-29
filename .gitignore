@@ -14,3 +14,4 @@ target/
 .env.*
 !.env.example
 *.log
+Drain-Integration-Prompt.md
