@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react'
 import type { DownloadEngine, EngineSnapshot } from './types'
+import { useSettings } from '@/lib/motionPreference'
 import { SimulatedDownloadEngine } from './engine'
 
 /*
@@ -34,7 +35,18 @@ export function EngineProvider({
     engineRef.current = engine ?? new SimulatedDownloadEngine()
   }
 
+  const { settings } = useSettings()
+  const { maxConcurrent, maxConnections, speedLimit, autoRetry, maxRetries, defaultDestination } = settings
   useEffect(() => {
+    engineRef.current!.dispatch({
+      type: 'updateSettings',
+      patch: { maxConcurrent, maxConnections, speedLimit, autoRetry, maxRetries, defaultDestination },
+    })
+  }, [maxConcurrent, maxConnections, speedLimit, autoRetry, maxRetries, defaultDestination])
+
+  const mounted = useRef(false)
+  useEffect(() => {
+    mounted.current = true
     const e = engineRef.current!
     const TICK_MS = 400
     let last = performance.now()
@@ -49,7 +61,12 @@ export function EngineProvider({
     frame = window.setTimeout(step, TICK_MS)
     return () => {
       window.clearTimeout(frame)
-      e.dispose()
+      // StrictMode immediately reattaches effects to the same engine.
+      // Cancel the tick now, but only dispose on a lasting unmount.
+      mounted.current = false
+      queueMicrotask(() => {
+        if (!mounted.current) e.dispose()
+      })
     }
   }, [])
 

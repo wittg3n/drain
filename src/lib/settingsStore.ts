@@ -29,8 +29,9 @@ export interface PersistedSettings {
   autoRetry: boolean;
   maxRetries: number;
   defaultDestination: string;
-  /** Ask before starting a transfer. */
-  confirmBeforeDownload: boolean;
+  /** Open the status window for newly started transfers. */
+  showTransferWindow: boolean;
+  categoryFolders: Record<string, string>;
   /** What to do when a file of the same name exists. */
   conflictPolicy: "rename" | "overwrite" | "skip";
   /** Begin downloads as soon as the app starts. */
@@ -53,8 +54,9 @@ export const DEFAULTS: PersistedSettings = {
   speedLimit: null,
   autoRetry: true,
   maxRetries: 3,
-  defaultDestination: "/Users/nora/Downloads",
-  confirmBeforeDownload: true,
+  defaultDestination: "Downloads",
+  showTransferWindow: true,
+  categoryFolders: {},
   conflictPolicy: "rename",
   startOnLaunch: false,
   showNotifications: true,
@@ -124,9 +126,19 @@ export function migrate(raw: unknown): PersistedSettings {
     r.defaultDestination,
     DEFAULTS.defaultDestination,
   );
-  out.confirmBeforeDownload = isBool(r.confirmBeforeDownload)
-    ? r.confirmBeforeDownload
-    : DEFAULTS.confirmBeforeDownload;
+  if (out.defaultDestination === "/Users/nora/Downloads") {
+    out.defaultDestination = DEFAULTS.defaultDestination;
+  }
+  out.showTransferWindow = isBool(r.showTransferWindow)
+    ? r.showTransferWindow
+    : DEFAULTS.showTransferWindow;
+  if (r.categoryFolders && typeof r.categoryFolders === "object") {
+    out.categoryFolders = Object.fromEntries(
+      Object.entries(r.categoryFolders).filter(([key, value]) =>
+        typeof value === "string" && value.trim() && key.length <= 48,
+      ),
+    );
+  }
   out.conflictPolicy = oneOf(
     r.conflictPolicy,
     ["rename", "overwrite", "skip"] as const,

@@ -1,3 +1,4 @@
+import { FolderField } from '@/components/FolderField'
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -7,7 +8,6 @@ import { Segmented } from "@/components/ui/segmented";
 import { FieldLabel } from "@/components/dialogs/FieldLabel";
 import { MotionReplay } from "@/components/MotionReplay";
 import { useUi } from "@/components/uiStore";
-import { useEngine, useEngineSnapshot } from "@/engine/useEngine";
 import { useSettings } from "@/lib/motionPreference";
 import type { SettingsTab } from "@/lib/settingsStore";
 import { formatBytes, formatSpeed, parseSpeedLimit } from "@/lib/format";
@@ -36,8 +36,6 @@ const TABS: { key: SettingsTab; label: string }[] = [
 
 export function SettingsView() {
   const ui = useUi();
-  const engine = useEngine();
-  const snapshot = useEngineSnapshot();
   const { settings, update, saveError, dismissSaveError } = useSettings();
   const tab = settings.settingsTab ?? "general";
   const backRef = useRef<HTMLButtonElement>(null);
@@ -57,30 +55,6 @@ export function SettingsView() {
       if (el && document.contains(el)) el.focus();
     };
   }, []);
-
-  // One place that mirrors persisted settings into the engine. The engine
-  // keeps its own copy so a real backend receives the same values.
-  useEffect(() => {
-    engine.dispatch({
-      type: "updateSettings",
-      patch: {
-        maxConcurrent: settings.maxConcurrent,
-        maxConnections: settings.maxConnections,
-        speedLimit: settings.speedLimit,
-        autoRetry: settings.autoRetry,
-        maxRetries: settings.maxRetries,
-        defaultDestination: settings.defaultDestination,
-      },
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    settings.maxConcurrent,
-    settings.maxConnections,
-    settings.speedLimit,
-    settings.autoRetry,
-    settings.maxRetries,
-    settings.defaultDestination,
-  ]);
 
   const close = () => ui.dispatch({ type: "closeDialog" });
 
@@ -143,9 +117,7 @@ export function SettingsView() {
         </div>
       </div>
 
-      {/* the engine is read so this view re-renders with it; the value is
-          deliberately unused beyond that */}
-      <span hidden>{snapshot.items.length}</span>
+
     </div>
   );
 }
@@ -265,7 +237,6 @@ function GeneralTab() {
 
 function DownloadsTab() {
   const { settings, update } = useSettings();
-  const ui = useUi();
   const { capacity, free } = storageFor(settings.defaultDestination);
 
   return (
@@ -274,35 +245,20 @@ function DownloadsTab() {
         title="Default directory"
         detail={`${formatBytes(free)} free of ${formatBytes(capacity)}`}
       >
-        <Input
-          value={settings.defaultDestination}
-          onChange={(e) => update({ defaultDestination: e.target.value })}
-          className="h-9 w-[260px] font-mono text-[12px]"
-          aria-label="Default download directory"
-        />
-        <Button
-          variant="outline"
-          className="h-9"
-          onClick={() =>
-            ui.toast({
-              title: "Choose a folder",
-              detail:
-                "In the packaged app this opens the system directory picker.",
-            })
-          }
-        >
-          Browse
-        </Button>
+        <div className="w-[320px]">
+          <FolderField id="default-directory" label="Default download directory"
+            value={settings.defaultDestination} onChange={value => update({ defaultDestination: value })} />
+        </div>
       </Row>
 
       <Row
-        title="Confirm before downloading"
-        detail="Show the file details and options before a transfer starts."
+        title="Show download window"
+        detail="Open live status after you confirm a download."
       >
         <Switch
-          checked={settings.confirmBeforeDownload}
-          onCheckedChange={(v) => update({ confirmBeforeDownload: v })}
-          aria-label="Confirm before downloading"
+          checked={settings.showTransferWindow}
+          onCheckedChange={(v) => update({ showTransferWindow: v })}
+          aria-label="Show download window"
         />
       </Row>
 

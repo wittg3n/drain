@@ -26,6 +26,10 @@ export interface PortionSample {
 }
 
 export interface DownloadItem {
+  category?: string;
+  description?: string;
+  closeWhenDone?: boolean;
+  notifyWhenDone?: boolean;
   id: string;
   url: string;
   name: string;
@@ -111,6 +115,9 @@ export interface EngineSnapshot {
 }
 
 export interface AddDownloadOptions {
+  category?: string;
+  description?: string;
+  conflict?: "rename" | "skip" | "overwrite";
   destination?: string | null;
   speedLimit?: number | null;
   priority?: Priority | null;
@@ -132,6 +139,8 @@ export interface AddDownloadOptions {
 export type EngineAction =
   | { type: "tick"; dtMs: number }
   | { type: "add"; urls: string[]; options: AddDownloadOptions }
+  | { type: "completion"; id: string; closeWhenDone: boolean; notifyWhenDone: boolean }
+  | { type: "startNow"; id: string }
   | { type: "pause"; id: string }
   | { type: "resume"; id: string }
   | { type: "cancel"; id: string }

@@ -11,7 +11,9 @@
 //! runs the in-browser `SimulatedDownloadEngine` instead, so the
 //! interface can be evaluated without a network layer.
 
+mod windows;
 use serde::{Deserialize, Serialize};
+use tauri::Manager;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -76,7 +78,19 @@ fn engine_snapshot() -> Result<Vec<EngineItemSnapshot>, String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![engine_dispatch, engine_snapshot])
+        .invoke_handler(tauri::generate_handler![
+            engine_dispatch, engine_snapshot, windows::open_transfer, windows::close_transfer,
+            windows::downloads_directory, windows::choose_directory,
+        ])
+        .on_window_event(|window, event| {
+            if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
+                for (label, child) in window.webview_windows() {
+                    if label.starts_with("transfer-") {
+                        let _ = child.close();
+                    }
+                }
+            }
+        })
         .run(tauri::generate_context!())
         .expect("error while running drain");
 }

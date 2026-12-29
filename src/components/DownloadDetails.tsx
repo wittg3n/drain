@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { ChevronDown, Copy, FolderOpen } from 'lucide-react'
+import { ChevronDown, Copy, FolderOpen, PanelsTopLeft } from 'lucide-react'
 import { TransferSpeedGraph } from '@/components/TransferSpeedGraph'
 import {
   Menu,
@@ -36,7 +36,8 @@ const SPEED_LIMITS: { label: string; value: number | null }[] = [
   { label: '500 KB/s', value: 5e5 },
 ]
 
-export function DownloadDetails({ item }: { item: DownloadItem }) {
+export function DownloadDetails({ item, graphSeconds }: { item: DownloadItem; graphSeconds?: number }) {
+  const ui = useUi()
   return (
     <div
       className="av-details-grid grid w-full min-w-0 max-w-full items-stretch gap-x-0 px-7 pb-6 pt-1"
@@ -44,7 +45,11 @@ export function DownloadDetails({ item }: { item: DownloadItem }) {
     >
       {/* LEFT (≈60%) — historical transfer speed */}
       <div className="av-details-chart min-w-0 pr-8">
-        <TransferSpeedGraph item={item} />
+        <TransferSpeedGraph item={item} seconds={graphSeconds} />
+        {!graphSeconds && <button type="button" className="mt-4 flex items-center gap-2 text-[13px] text-fg-soft hover:text-fg"
+          onClick={() => ui.dispatch({ type: 'openDialog', dialog: { kind: 'transfer', id: item.id } })}>
+          <PanelsTopLeft className="size-4" /> Download window
+        </button>}
       </div>
 
       <span aria-hidden className="av-details-rule w-px self-stretch bg-ln-900" />

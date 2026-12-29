@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { DownloadItem, DownloadStatus } from '@/engine/types'
+import { useMotionMode } from '@/lib/motionPreference'
 import { cn } from '@/lib/utils'
 
 /*
@@ -55,10 +56,13 @@ const REMAINING_FILL: Record<DownloadStatus, string> = {
 export function SegmentedProgress({
   item,
   className,
+  stretch = false,
 }: {
+  stretch?: boolean
   item: DownloadItem
   className?: string
 }) {
+  const { reduced } = useMotionMode()
   const hostRef = useRef<HTMLSpanElement>(null)
   const [available, setAvailable] = useState(0)
 
@@ -85,7 +89,7 @@ export function SegmentedProgress({
       return { count: PREFERRED_COUNT, width: natural, pitch: PITCH }
     }
     const fits = Math.floor((available + SEG_GAP) / PITCH)
-    if (fits >= PREFERRED_COUNT) {
+    if (!stretch && fits >= PREFERRED_COUNT) {
       return { count: PREFERRED_COUNT, width: PREFERRED_COUNT * PITCH - SEG_GAP, pitch: PITCH }
     }
     if (fits >= MIN_COUNT) {
@@ -95,7 +99,7 @@ export function SegmentedProgress({
     // component still fits the cell exactly.
     const compressed = Math.max(0.6, (available - (MIN_COUNT - 1) * 0.6) / MIN_COUNT)
     return { count: MIN_COUNT, width: available, pitch: compressed + 0.6 }
-  }, [available])
+  }, [available, stretch])
 
   const indeterminate = item.size === null && item.status !== 'completed'
 
@@ -106,13 +110,13 @@ export function SegmentedProgress({
     return (item.downloaded / item.size) * count
   }, [item.downloaded, item.size, item.status, count])
 
-  const whole = Math.floor(exact)
-  const fraction = exact - whole
+  const ratio = Math.min(1, Math.max(0, exact / count))
+  const moving = !reduced && item.status === 'downloading' && !item.transient
 
   const completeFill = COMPLETE_FILL[item.status]
   const remainingFill = REMAINING_FILL[item.status]
 
-  const segW = Math.max(1, pitch - 0.6)
+  const segW = pitch === PITCH ? SEG_W : pitch - 0.6
 
   /*
     The host is a block that takes whatever width the grid cell offers and
@@ -138,7 +142,7 @@ export function SegmentedProgress({
           height={SEG_H}
           fill="#343434"
           style={{
-            animation: 'av-seg-pulse 1900ms ease-in-out infinite',
+            animation: moving ? 'av-seg-pulse 1900ms ease-in-out infinite' : 'none',
             animationDelay: `${(i % 10) * 90}ms`,
           }}
         />
@@ -153,33 +157,24 @@ export function SegmentedProgress({
       aria-hidden
       style={{ maxWidth: '100%' }}
     >
-      {Array.from({ length: count }, (_, i) => {
-        if (i < whole) {
-          return (
-            <rect key={i} x={i * pitch} y={0} width={segW} height={SEG_H} fill={completeFill} />
-          )
-        }
-        if (i === whole && fraction > 0.01) {
-          /* the leading segment fills from the bottom, so a partial
-             advance is legible without changing the segment's geometry */
-          const h = Math.max(1, fraction * SEG_H)
-          return (
-            <g key={i}>
-              <rect x={i * pitch} y={0} width={segW} height={SEG_H} fill={remainingFill} />
-              <rect
-                x={i * pitch}
-                y={SEG_H - h}
-                width={segW}
-                height={h}
-                fill={completeFill}
-              />
-            </g>
-          )
-        }
-        return (
-          <rect key={i} x={i * pitch} y={0} width={segW} height={SEG_H} fill={remainingFill} />
-        )
-      })}
+      {/* Clip the lit strokes as one layer. The browser interpolates only
+          toward the latest confirmed position between engine ticks. */}
+      {[remainingFill, completeFill].map((fill, layer) => (
+        <g
+          key={layer}
+          fill={fill}
+          style={layer === 1 ? {
+            clipPath: `inset(0 ${(1 - ratio) * 100}% 0 0)`,
+            transition: moving
+              ? 'clip-path var(--progress-tick, 400ms) linear, fill 160ms ease-out'
+              : 'fill 160ms ease-out',
+          } : undefined}
+        >
+          {Array.from({ length: count }, (_, i) => (
+            <rect key={i} x={i * pitch} width={segW} height={SEG_H} />
+          ))}
+        </g>
+      ))}
     </svg>
   )
 
@@ -191,7 +186,7 @@ export function SegmentedProgress({
       aria-label={
         indeterminate
           ? 'Downloaded so far; total size unknown'
-          : `${Math.round(exact / Math.max(1, count) * 100)}% complete`
+          : `${Math.floor(ratio * 100)}% complete`
       }
     >
       {svg}

@@ -17,7 +17,7 @@ export type FileCategory = 'video' | 'audio' | 'archive' | 'document' | 'image' 
 
 const EXT_CATEGORY: Record<string, FileCategory> = {
   // video
-  mp4: 'video', mkv: 'video', mov: 'video', avi: 'video', webm: 'video', m4v: 'video',
+  ogv: 'video', mp4: 'video', mkv: 'video', mov: 'video', avi: 'video', webm: 'video', m4v: 'video',
   // audio
   mp3: 'audio', wav: 'audio', flac: 'audio', m4a: 'audio', aac: 'audio', ogg: 'audio',
   // archives

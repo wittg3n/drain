@@ -39,7 +39,7 @@ const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      'fixed inset-0 z-50 bg-[#050505]/72',
+      'fixed inset-0 z-50 bg-[#050505]/[0.72]',
       // A single dim backdrop: it may fade, but it must never carry a
       // transform, and it must stop taking clicks the moment it closes.
       'data-[state=open]:animate-[av-fade-in_180ms_cubic-bezier(0.22,1,0.36,1)_both]',

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { motion } from 'framer-motion'
+import { MotionReplay } from '@/components/MotionReplay'
 import { AppHeader } from '@/components/AppHeader'
 import { DownloadFilters } from '@/components/DownloadFilters'
 import { DownloadRow, type RowDragProps } from '@/components/DownloadRow'
 import { EmptyState } from '@/components/EmptyState'
 import { Toasts } from '@/components/Toasts'
 import { WindowChrome, TitleBar } from '@/components/WindowChrome'
+import { TransferHost, TransferPage } from '@/components/dialogs/TransferHost'
 import { DownloadInfoDialog } from '@/components/dialogs/DownloadInfoDialog'
 import { SettingsView } from '@/components/SettingsView'
 import {
@@ -19,7 +20,6 @@ import { UiProvider, useUi } from '@/components/uiStore'
 import { EngineProvider, useEngine, useEngineSnapshot } from '@/engine/useEngine'
 import { SettingsProvider } from '@/lib/motionPreference'
 import { applyQuery, queuePosition, sectioned } from '@/engine/selectors'
-import { extractUrls } from '@/engine/engine'
 import type { DownloadItem, FilterKey } from '@/engine/types'
 
 /*
@@ -29,15 +29,22 @@ import type { DownloadItem, FilterKey } from '@/engine/types'
   through the two providers.
 */
 export default function App() {
+  const params = new URLSearchParams(location.search)
+  const transfer = params.get('transfer')
+  const session = params.get('session')
+  if (transfer && session) return (
+    <SettingsProvider><TransferPage id={transfer} session={session} /></SettingsProvider>
+  )
   return (
     <SettingsProvider>
       <EngineProvider>
         <UiProvider>
-        <TooltipProvider delayDuration={650} skipDelayDuration={300}>
-          <WindowChrome>
-            <TitleBar />
-            <DownloadList />
-          </WindowChrome>
+          <TooltipProvider delayDuration={650} skipDelayDuration={300}>
+            <WindowChrome>
+              <TitleBar />
+              <DownloadList />
+              <TransferHost />
+            </WindowChrome>
           </TooltipProvider>
         </UiProvider>
       </EngineProvider>
@@ -51,6 +58,7 @@ function DownloadList() {
   const ui = useUi()
   const listRef = useRef<HTMLDivElement>(null)
 
+  const [preview, setPreview] = useState(() => new URLSearchParams(location.search).has('motion'))
   const items = snapshot.items
 
   // `snapshot` is the fresh envelope published on every engine change;
@@ -87,6 +95,17 @@ function DownloadList() {
       const typing =
         target &&
         (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+
+      if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && ui.dialog === null &&
+          (e.key.toLowerCase() === 'm' || (preview && e.key === 'Escape'))) {
+        if (!e.repeat) setPreview(open => !open)
+        return
+      }
+      if (preview || e.defaultPrevented) return
+      if (ui.dialog) {
+        if (ui.dialog.kind === 'settings' && e.key === 'Escape') ui.dispatch({ type: 'closeDialog' })
+        return
+      }
 
       /*
         Ctrl+V opens Add link — it does NOT read the clipboard.
@@ -144,15 +163,6 @@ function DownloadList() {
         }
         return
       }
-      /*
-        The list's own shortcuts stop at the Settings view. Filters, sorting
-        and pause-all act on the list, which is not what the user is looking
-        at while that view is open; leaving them live would let a keystroke
-        change the list invisibly behind the panel. Escape is deliberately
-        not blocked — it is how a full view is closed.
-      */
-      if (ui.dialog?.kind === 'settings') return
-
       const filterKeys: Record<string, FilterKey> = {
         '1': 'all',
         '2': 'downloading',
@@ -172,7 +182,7 @@ function DownloadList() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [engine, ui, items, canPauseAll, canResumeAll])
+  }, [engine, ui, items, canPauseAll, canResumeAll, preview])
 
   /* ---- drag reordering ------------------------------------------------- */
   const drag: RowDragProps = {
@@ -214,6 +224,16 @@ function DownloadList() {
     />
   )
 
+  if (preview) {
+    return (
+      <div className="min-h-0 flex-1 overflow-y-auto px-7 py-6">
+        <button type="button" className="mb-6 text-[13px] text-fg-mute hover:text-fg"
+          onClick={() => setPreview(false)}>← Downloads</button>
+        <MotionReplay />
+      </div>
+    )
+  }
+
   return (
     <div className="relative flex min-h-0 flex-1 flex-col bg-ink-950">
       <AppHeader items={items} canPauseAll={canPauseAll} canResumeAll={canResumeAll} />
@@ -232,42 +252,37 @@ function DownloadList() {
         {sections.length === 0 ? (
           <EmptyState filtered={filtered} />
         ) : (
-          sections.map((section) => (
-            <div key={section.key}>
-              {/* The completed boundary is the one division in the list;
-                  it also carries the Clear action. No queue heading. */}
-              {section.key === 'history' && (
-                <div className="flex items-center gap-3 px-7 pb-1 pt-3.5">
-                  <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-fg-faint">
-                    Completed
-                  </span>
-                  <span className="h-px flex-1 bg-ln-900" />
-                  <button
-                    type="button"
-                    className="text-[10px] uppercase tracking-[0.1em] text-fg-mute transition-colors duration-hover hover:text-fg"
-                    onClick={() => {
-                      engine.dispatch({ type: 'clearCompleted' })
-                      ui.toast({
-                        title: 'History cleared',
-                        detail: 'Completed items were removed from the list. Files stayed on disk.',
-                      })
-                    }}
-                  >
-                    Clear
-                  </button>
-                </div>
-              )}
-              <motion.div layout transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}>
-                {section.items.map(renderRow)}
-              </motion.div>
-            </div>
-          ))
+          // Keep all IDs under one parent so moving into history preserves the row.
+          sections.flatMap(section => [
+            section.key === 'history' && (
+              <div key="history-divider" className="flex items-center gap-3 px-7 pb-1 pt-3.5">
+                <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-fg-faint">
+                  Completed
+                </span>
+                <span className="h-px flex-1 bg-ln-900" />
+                <button
+                  type="button"
+                  className="text-[10px] uppercase tracking-[0.1em] text-fg-mute transition-colors duration-hover hover:text-fg"
+                  onClick={() => {
+                    engine.dispatch({ type: 'clearCompleted' })
+                    ui.toast({
+                      title: 'History cleared',
+                      detail: 'Completed items were removed from the list. Files stayed on disk.',
+                    })
+                  }}
+                >
+                  Clear
+                </button>
+              </div>
+            ),
+            ...section.items.map(renderRow),
+          ])
         )}
 
       </div>
 
       <Toasts />
-      <DownloadInfoDialog />
+      {ui.dialog?.kind === 'add' && <DownloadInfoDialog initialText={ui.dialog.initialText} />}
       {ui.dialog?.kind === 'settings' && <SettingsView />}
       <RenameDialog />
       <DestinationDialog />

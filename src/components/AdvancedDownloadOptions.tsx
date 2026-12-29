@@ -19,13 +19,11 @@ import { cn } from '@/lib/utils'
 
 export type StartMode = 'now' | 'later' | 'paused'
 export type ConflictPolicy = 'rename' | 'overwrite' | 'skip'
-export type Category = 'general' | 'video' | 'audio' | 'archive' | 'document'
 
 export interface AdvancedValues {
   limitOn: boolean
   limitText: string
   connections: number
-  category: Category
   priority: Priority
   startMode: StartMode
   scheduleAt: string
@@ -37,7 +35,6 @@ export function defaultAdvanced(): AdvancedValues {
     limitOn: false,
     limitText: '',
     connections: 8,
-    category: 'general',
     priority: 'normal',
     startMode: 'now',
     scheduleAt: '22:00',
@@ -45,7 +42,7 @@ export function defaultAdvanced(): AdvancedValues {
   }
 }
 
-const CONNECTIONS = [1, 2, 4, 8, 16]
+const CONNECTIONS = [1, 2, 4, 8, 16, 32]
 const CONFLICTS: { value: ConflictPolicy; label: string }[] = [
   { value: 'rename', label: 'Rename' },
   { value: 'overwrite', label: 'Replace' },
@@ -63,9 +60,13 @@ export function AdvancedDownloadOptions({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
+  const panel = React.useRef<HTMLDivElement>(null)
+  React.useLayoutEffect(() => {
+    if (open) panel.current?.parentElement?.scrollIntoView({ block: 'nearest' })
+  }, [open])
   const limitValue = values.limitOn ? parseSpeedLimit(values.limitText) : null
   const limitInvalid =
-    values.limitOn && values.limitText.trim() !== '' && limitValue === null
+    values.limitOn && limitValue === null
 
   return (
     <div className="border-t border-ln-900 pt-4">
@@ -88,6 +89,7 @@ export function AdvancedDownloadOptions({
       {open && (
         <div
           className="av-rise mt-5 grid gap-x-7 gap-y-5"
+          ref={panel}
           /* two columns where there is room, one where there is not */
           style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(196px, 1fr))' }}
         >
@@ -104,6 +106,7 @@ export function AdvancedDownloadOptions({
                 value={values.limitText}
                 onChange={(e) => onChange({ limitText: e.target.value })}
                 disabled={!values.limitOn}
+                aria-label="Download speed limit"
                 placeholder="4 MB"
                 className={cn('h-8 w-[92px] text-[13px]', limitInvalid && 'border-fg-error')}
               />
@@ -114,8 +117,8 @@ export function AdvancedDownloadOptions({
           {/* concurrent connections */}
           <div>
             <FieldLabel>Connections</FieldLabel>
-            <div className="mt-2 flex items-center gap-1.5">
-              {CONNECTIONS.map((n) => (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              {Array.from(new Set([...CONNECTIONS, values.connections])).sort((a,b) => a - b).map((n) => (
                 <button
                   key={n}
                   type="button"
@@ -130,22 +133,6 @@ export function AdvancedDownloadOptions({
                   {n}
                 </button>
               ))}
-            </div>
-          </div>
-
-          {/* category */}
-          <div>
-            <FieldLabel>Category</FieldLabel>
-            <div className="mt-2">
-              <Segmented<Category>
-                value={values.category}
-                onChange={(v) => onChange({ category: v })}
-                options={[
-                  { value: 'general', label: 'General' },
-                  { value: 'video', label: 'Video' },
-                  { value: 'archive', label: 'Archive' },
-                ]}
-              />
             </div>
           </div>
 
@@ -182,6 +169,7 @@ export function AdvancedDownloadOptions({
                 <Input
                   value={values.scheduleAt}
                   onChange={(e) => onChange({ scheduleAt: e.target.value })}
+                  aria-label="Scheduled time"
                   type="time"
                   className="av-fade-in h-8 w-[96px] px-2 font-mono text-[12px]"
                 />

@@ -1,12 +1,13 @@
 import * as React from 'react'
 import { memo, type ReactNode } from 'react'
-import { motion } from 'framer-motion'
+import { AnimatePresence, motion } from 'framer-motion'
 import {
   AlertTriangle,
   Check,
   ChevronDown,
   GripVertical,
   MoreHorizontal,
+  PanelsTopLeft,
   Pause,
   Play,
   RotateCw,
@@ -26,7 +27,7 @@ import {
 } from '@/components/ui/menu'
 import { useUi } from '@/components/uiStore'
 import { useEngine } from '@/engine/useEngine'
-import { useMotionMode } from '@/lib/motionPreference'
+import { useMotionMode, useSettings } from '@/lib/motionPreference'
 import { ordinal, percent, queuePosition, remainingTime } from '@/engine/selectors'
 import { formatBytes, formatEta, formatPct, formatSpeed } from '@/lib/format'
 import type { DownloadItem } from '@/engine/types'
@@ -77,7 +78,9 @@ export const DownloadRow = memo(function DownloadRow({
   expanded,
   drag,
   queuePos,
+  graphSeconds,
 }: {
+  graphSeconds?: number
   item: DownloadItem
   expanded: boolean
   drag: RowDragProps
@@ -92,7 +95,9 @@ export const DownloadRow = memo(function DownloadRow({
 
   return (
     <motion.div
-      className="group/row relative border-b border-ln-900"
+      layout={reduce ? false : 'position'}
+      transition={{ layout: { duration: 0.32, ease: [0.22, 1, 0.36, 1] } }}
+      className="group/row relative border-b border-ln-900 bg-ink-950"
       onDragOver={(e) => {
         if (drag.draggingId && drag.draggingId !== item.id) {
           e.preventDefault()
@@ -146,10 +151,10 @@ export const DownloadRow = memo(function DownloadRow({
         role="button"
         tabIndex={0}
         aria-expanded={expanded}
-        aria-controls={`row-extra-${item.id}`}
+        aria-controls={expanded ? `row-extra-${item.id}` : undefined}
         onClick={handleClick}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') handleClick()
+          if (e.target === e.currentTarget && e.key === 'Enter') handleClick()
         }}
         onFocus={() => ui.dispatch({ type: 'focus', id: item.id })}
         className="av-row-grid relative h-[80px] cursor-default select-none outline-none"
@@ -234,29 +239,20 @@ export const DownloadRow = memo(function DownloadRow({
           Height animates so the row opens in place; visibility is held
           until the collapse finishes so the controls inside are never
           tabbable while they are off-screen. */}
-      <motion.div
-        id={`row-extra-${item.id}`}
-        initial={false}
-        animate={{
-          height: expanded ? 'auto' : 0,
-          visibility: expanded ? 'visible' : 'hidden',
-        }}
-        transition={
-          reduce
-            ? { duration: 0 }
-            : {
-                height: {
-                  duration: expanded ? 0.2 : 0.18,
-                  ease: [0.22, 1, 0.36, 1],
-                },
-                visibility: { duration: 0, delay: expanded ? 0 : 0.18 },
-              }
-        }
-        className="relative overflow-hidden"
-        aria-hidden={!expanded}
-      >
-        <DownloadDetails item={item} />
-      </motion.div>
+      <AnimatePresence initial={false}>
+        {expanded && (
+          <motion.div
+            id={`row-extra-${item.id}`}
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: reduce ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="relative overflow-hidden"
+          >
+            <DownloadDetails item={item} graphSeconds={graphSeconds} />
+          </motion.div>
+        )}
+      </AnimatePresence>
     </motion.div>
   )
 })
@@ -384,7 +380,7 @@ function PercentLabel(
   if (p === null) {
     return { text: '—', title: 'Total size unknown — downloaded so far is shown under the filename' }
   }
-  return { text: formatPct(p) }
+  return { text: formatPct(Math.min(p, 99.9)) }
 }
 
 /* ------------------------------------------------------------------ */
@@ -397,17 +393,17 @@ function StatusPrimary({ item }: { item: DownloadItem }) {
   // held disabled, so a second press cannot stack another attempt. The
   // error itself is preserved throughout — only the label changes.
   const text =
-    item.status === 'failed'
-      ? item.transient
-        ? 'Retrying…'
-        : 'Failed'
-      : item.status === 'downloading'
-        ? 'Downloading'
-        : item.status === 'paused'
-          ? 'Paused'
-          : item.status === 'queued'
-            ? 'Queued'
-            : 'Completed'
+    item.transient
+      ? 'Retrying…'
+      : item.status === 'failed'
+        ? 'Failed'
+        : item.status === 'downloading'
+          ? 'Downloading'
+          : item.status === 'paused'
+            ? 'Paused'
+            : item.status === 'queued'
+              ? 'Queued'
+              : 'Completed'
 
   // The one place the restrained red appears on a row: an outlined alert
   // mark beside the word, in a slot that always exists so the label
@@ -422,7 +418,7 @@ function StatusPrimary({ item }: { item: DownloadItem }) {
         />
       )}
       {item.status === 'completed' && (
-        <Check className="size-3.5 shrink-0 text-fg-soft" strokeWidth={2} aria-hidden />
+        <Check className="av-check size-3.5 shrink-0 text-fg-soft" strokeWidth={2} aria-hidden />
       )}
       {/* Keyed by its own text so React replaces the node when the state
           word changes, which is what replays the fade. Without the key the
@@ -451,7 +447,8 @@ function StatusSecondary({ item }: { item: DownloadItem }) {
   const text = (() => {
     switch (item.status) {
       case 'downloading': {
-        if (item.transient || item.speed <= 0) return null
+        if (item.transient) return 'connection lost'
+        if (item.speed <= 0) return null
         const eta = remainingTime(item)
         const parts: string[] = [formatSpeed(item.speed)]
         if (eta !== null) parts.push(formatEta(eta))
@@ -463,6 +460,7 @@ function StatusSecondary({ item }: { item: DownloadItem }) {
       case 'queued':
         return item.scheduledAt ? `starts ${formatClock(item.scheduledAt)}` : 'up next'
       case 'failed':
+        if (item.transient) return 'reconnecting'
         return item.retries > 0
           ? `${item.retries} ${item.retries === 1 ? 'retry' : 'retries'} spent`
           : 'ready to retry'
@@ -489,6 +487,15 @@ function PrimaryAction({ item }: { item: DownloadItem }) {
   const engine = useEngine()
   const ui = useUi()
 
+  const { settings } = useSettings()
+  const start = () => {
+    const firstStart = item.downloaded === 0
+    engine.dispatch({ type: 'startNow', id: item.id })
+    if (firstStart && settings.showTransferWindow) {
+      ui.dispatch({ type: 'openDialog', dialog: { kind: 'transfer', id: item.id } })
+    }
+  }
+
   const config = (() => {
     switch (item.status) {
       case 'downloading':
@@ -505,7 +512,7 @@ function PrimaryAction({ item }: { item: DownloadItem }) {
           label: 'Resume',
           short: 'Resume',
           icon: <Play strokeWidth={1.75} />,
-          run: () => engine.dispatch({ type: 'resume', id: item.id }),
+          run: start,
           tone: 'text-fg-mute hover:text-fg',
           disabled: false,
         }
@@ -514,7 +521,7 @@ function PrimaryAction({ item }: { item: DownloadItem }) {
           label: 'Start',
           short: 'Start',
           icon: <Play strokeWidth={1.75} />,
-          run: () => engine.dispatch({ type: 'resume', id: item.id }),
+          run: start,
           tone: 'text-fg-mute hover:text-fg',
           disabled: false,
         }
@@ -532,7 +539,7 @@ function PrimaryAction({ item }: { item: DownloadItem }) {
       case 'completed':
         return {
           label: 'Show in folder',
-          short: 'Show in folder',
+          short: 'Folder',
           icon: <FolderOpen strokeWidth={1.75} />,
           run: () => ui.toast({ title: 'Revealing in folder', detail: item.destination }),
           tone: 'text-fg-mute hover:text-fg',
@@ -562,8 +569,10 @@ function PrimaryAction({ item }: { item: DownloadItem }) {
         config.disabled && 'pointer-events-none opacity-60',
       )}
     >
-      {config.icon}
-      <span className="av-col-act-label">{config.short}</span>
+      <span key={item.status} className="av-fade-label flex items-center gap-1.5">
+        {config.icon}
+        <span className="av-col-act-label">{config.short}</span>
+      </span>
     </Button>
   )
 }
@@ -623,6 +632,10 @@ function RowMenu({ item }: { item: DownloadItem }) {
         </Button>
       </MenuTrigger>
       <MenuContent align="end" onClick={(e) => e.stopPropagation()}>
+        <MenuItem onSelect={() => ui.dispatch({ type: 'openDialog', dialog: { kind: 'transfer', id: item.id } })}>
+          <PanelsTopLeft className="size-3.5" /> Download window
+        </MenuItem>
+        <MenuSeparator />
         {item.status === 'downloading' && (
           <MenuItem onSelect={() => engine.dispatch({ type: 'pause', id: item.id })}>
             <Pause className="size-3.5" strokeWidth={1.6} /> Pause

@@ -1,3 +1,4 @@
+import { invoke, isTauri } from '@tauri-apps/api/core'
 import {
   createContext,
   useCallback,
@@ -61,6 +62,16 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<PersistedSettings>(initial.settings)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [systemPrefersReduced, setSystemPrefersReduced] = useState(() => systemQuery())
+
+  useEffect(() => {
+    if (!isTauri()) return
+    let active = true
+    invoke<string>('downloads_directory').then(path => {
+      if (active) setSettings(prev => prev.defaultDestination === DEFAULTS.defaultDestination
+        ? { ...prev, defaultDestination: path } : prev)
+    }).catch(() => { /* The destination remains editable. */ })
+    return () => { active = false }
+  }, [])
 
   // Follow the OS preference for as long as the app is open, so `system`
   // is genuinely live rather than sampled once at startup.

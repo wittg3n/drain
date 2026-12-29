@@ -21,7 +21,6 @@ import { formatSpeed } from '@/lib/format'
 
 const H = 92
 const STROKE_W = 1.5
-const GAP = 1
 const N = 80 // samples drawn across the 60-second window
 const BASELINE_H = 1
 
@@ -31,7 +30,7 @@ interface Sample {
   x: number
 }
 
-export function TransferSpeedGraph({ item }: { item: DownloadItem }) {
+export function TransferSpeedGraph({ item, seconds = 60 }: { item: DownloadItem; seconds?: number }) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   const [hover, setHover] = useState<number | null>(null)
@@ -73,7 +72,7 @@ export function TransferSpeedGraph({ item }: { item: DownloadItem }) {
       for (let i = from; i < to && i < history.length; i++) {
         if (history[i] > peak) peak = history[i]
       }
-      out.push({ i: s, speed: peak, x: (s / N) * width })
+      out.push({ i: s, speed: peak, x: 3 + (s / (N - 1)) * (width - 6) })
     }
     return out
   }, [item.speedHistory, width])
@@ -110,7 +109,7 @@ export function TransferSpeedGraph({ item }: { item: DownloadItem }) {
     if (samples.length < 2 || width <= 0) return
     const rect = e.currentTarget.getBoundingClientRect()
     const x = e.clientX - rect.left
-    const idx = Math.round((x / width) * N - 0.5)
+    const idx = Math.round((x / width) * (N - 1))
     setHover(byIndex.has(idx) ? idx : null)
   }
 
@@ -128,7 +127,7 @@ export function TransferSpeedGraph({ item }: { item: DownloadItem }) {
       <div className="mb-2 flex min-w-0 items-baseline justify-between gap-3">
         <span className="truncate text-[12px] leading-none text-fg-soft">Transfer speed</span>
         <span className="shrink-0 whitespace-nowrap text-[12px] leading-none text-fg-mute">
-          Last 60 seconds
+          Last {seconds} seconds
         </span>
       </div>
 
@@ -191,13 +190,13 @@ export function TransferSpeedGraph({ item }: { item: DownloadItem }) {
         )}
 
         {hovered && (
-          <HoverReadout width={width} x={hovered.x} sample={hovered} total={samples.length} />
+          <HoverReadout width={width} x={hovered.x} sample={hovered} total={samples.length} seconds={seconds} />
         )}
       </div>
 
       {/* minimal axis annotation */}
       <div className="mt-2 flex items-baseline justify-between">
-        <span className="numeric font-mono text-[11px] leading-none text-fg-faint">-60s</span>
+        <span className="numeric font-mono text-[11px] leading-none text-fg-faint">−{seconds}s</span>
         <span className="numeric font-mono text-[11px] leading-none text-fg-faint">Now</span>
       </div>
     </div>
@@ -215,7 +214,9 @@ function HoverReadout({
   width,
   sample,
   total,
+  seconds,
 }: {
+  seconds: number
   x: number
   width: number
   sample: Sample
@@ -223,7 +224,7 @@ function HoverReadout({
 }) {
   const READOUT_W = 150
   const left = Math.max(0, Math.min(Math.max(0, width) - READOUT_W, x - READOUT_W / 2))
-  const ago = total > 1 ? ((total - 1 - sample.i) / (total - 1)) * 60 : 0
+  const ago = total > 1 ? ((total - 1 - sample.i) / (total - 1)) * seconds : 0
   const stamp = ago < 1 ? 'now' : `-${Math.round(ago)}s`
   return (
     <div

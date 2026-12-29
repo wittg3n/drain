@@ -20,6 +20,7 @@ export type DialogKind =
   | null
   | { kind: 'add'; initialText?: string }
   | { kind: 'settings' }
+  | { kind: 'transfer'; id: string }
   | { kind: 'rename'; id: string }
   | { kind: 'destination'; id: string }
   | { kind: 'confirm'; id: string; intent: 'remove' | 'deleteFile' }

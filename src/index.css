@@ -221,14 +221,16 @@ button {
   max-height: 100%;
   min-width: 0;
   min-height: 0;
-  display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .dialog-body {
   min-height: 0;
   min-width: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   overflow-wrap: anywhere;
 }
 @keyframes av-toast {
@@ -357,8 +359,8 @@ button {
   --row-pad: 28px;
   --bar-min: 96px;
   --pct-w: 4.5rem;
-  --status-w: 9rem;
-  --act-btn-w: 3.75rem; /* the primary action's stable slot */
+  --status-w: 150px;
+  --act-btn-w: 86px; /* the primary action's stable slot */
   --act-overflow: 1.75rem; /* the overflow control's stable slot */
   --act-w: calc(var(--act-btn-w) + var(--act-overflow) + 4px);
   display: grid;
@@ -547,7 +549,7 @@ button {
     --row-gap: 16px;
     --row-pad: 20px;
     --bar-min: 72px;
-    --status-w: 7.5rem;
+    --status-w: 140px;
     grid-template-columns:
       minmax(0, 1.25fr)
       minmax(var(--bar-min), 1fr)
@@ -579,12 +581,16 @@ button {
     display: none;
   }
   .av-row-grid {
-    --act-btn-w: 3.25rem;
+    --act-btn-w: 32px;
   }
 }
 
 /* Below ~720px the secondary status line goes; the state word stays. */
 @container (max-width: 720px) {
+  .av-row-grid {
+    --status-w: 108px;
+    --pct-w: 48px;
+  }
   .av-col-eta {
     display: none;
   }
@@ -600,7 +606,7 @@ button {
     --row-pad: 16px;
     --bar-min: 56px;
     --pct-w: 3.75rem;
-    --status-w: 5.5rem;
+    --status-w: 98px;
     grid-template-columns:
       minmax(0, 1fr)
       minmax(var(--bar-min), 0.9fr)
@@ -613,4 +619,32 @@ button {
   .av-col-size {
     display: none;
   }
+}
+
+/* Replay uses the same tracks inside a smaller surface in Settings. */
+.av-replay {
+  container-type: inline-size;
+}
+.av-replay .av-details-grid {
+  grid-template-columns: minmax(0, 3fr) 1px minmax(256px, 2fr) !important;
+  gap: 0 !important;
+}
+.av-replay .av-details-chart { padding-right: 24px !important; }
+.av-replay .av-details-props { padding-left: 24px !important; gap: 12px; }
+.av-replay .av-details-rule { display: block; }
+
+@keyframes av-check-in {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
+}
+[data-motion="full"] .av-check path {
+  stroke-dasharray: 24;
+  animation: av-check-in 320ms ease-out both;
+}
+[data-motion="full"] .av-details-chart svg {
+  animation: av-chart-in 350ms var(--ease-out) both;
+}
+@keyframes av-chart-in {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
 }

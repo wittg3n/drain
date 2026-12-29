@@ -97,6 +97,12 @@ export class SimulatedDownloadEngine implements DownloadEngine {
       case 'add':
         this.addDownloads(action.urls, action.options)
         break
+      case 'completion':
+        this.mutateItem(action.id, item => {
+          item.closeWhenDone = action.closeWhenDone
+          item.notifyWhenDone = action.notifyWhenDone
+        })
+        return this.publish()
       case 'pause':
         this.mutateItem(action.id, (item) => {
           if (item.status === 'downloading' || item.status === 'queued') {
@@ -107,6 +113,9 @@ export class SimulatedDownloadEngine implements DownloadEngine {
           item.transient = false
         })
         return this.publish()
+      case 'startNow':
+        this.mutateItem(action.id, item => { item.scheduledAt = null })
+        return this.dispatch({ type: 'resume', id: action.id })
       case 'resume':
         // An explicit Resume (or Start on a queued row) is a user
         // instruction, not a queue event: the item begins transferring
@@ -168,6 +177,7 @@ export class SimulatedDownloadEngine implements DownloadEngine {
       case 'setSpeedLimit':
         this.mutateItem(action.id, (item) => {
           item.speedLimit = action.limit
+          if (action.limit) item.speed = Math.min(item.speed, action.limit)
         })
         return this.publish()
       case 'rename':
@@ -181,6 +191,7 @@ export class SimulatedDownloadEngine implements DownloadEngine {
       case 'removeFromHistory':
         this.items = this.items.filter((i) => i.id !== action.id)
         this.internal.delete(action.id)
+        this.promote()
         return this.publish()
       case 'clearCompleted':
         this.items = this.items.filter((i) => i.status !== 'completed')
@@ -221,6 +232,9 @@ export class SimulatedDownloadEngine implements DownloadEngine {
     // Structural sharing: rebuild the snapshot envelope; item objects are
     // mutated in place but React consumers read `snapshot` identity, so a
     // re-render is triggered by this fresh envelope.
+    for (const item of this.items) {
+      item.connections = item.status === 'downloading' && !item.transient ? item.maxConnections : 0
+    }
     this.snapshot = { items: this.items, settings: this.settings, now: this.now }
     for (const l of this.listeners) l()
   }
@@ -249,6 +263,7 @@ export class SimulatedDownloadEngine implements DownloadEngine {
       if (slots <= 0) break
       if (item.scheduledAt !== null && item.scheduledAt > this.now) continue
       item.status = 'downloading'
+      item.connections = item.maxConnections
       if (item.scheduledAt !== null && item.scheduledAt <= this.now) item.scheduledAt = null
       item.transient = false
       const f = this.internalOf(item)
@@ -310,32 +325,42 @@ export class SimulatedDownloadEngine implements DownloadEngine {
   }
 
   private addDownloads(urls: string[], options: AddDownloadOptions) {
-    const taken = new Set(this.items.map((i) => i.name.toLowerCase()))
+    const destination = options.destination ?? this.settings.defaultDestination
+    const inFolder = this.items.filter(item => item.destination.toLowerCase() === destination.toLowerCase())
+    const taken = new Set(inFolder.map(item => item.name.toLowerCase()))
+    let first = true
     for (const url of urls) {
-      const parsed = parseUrl(url)
+      const parsed = probeUrl(url)
       if (!parsed) continue
-      const baseName =
-        options.customName && urls.length === 1
-          ? sanitizeName(options.customName) || parsed.suggestedName
-          : parsed.suggestedName
+      const baseName = urls.length === 1 && options.customName
+        ? sanitizeName(options.customName) || parsed.name : parsed.name
+      const key = baseName.toLowerCase()
+      if (taken.has(key) && options.conflict === 'skip') continue
+      // Only a completed simulation may be replaced. Never discard an active job.
+      const existing = inFolder.find(item => item.name.toLowerCase() === key)
+      if (existing?.status === 'completed' && options.conflict === 'overwrite' && this.items.includes(existing)) {
+        this.items = this.items.filter(item => item !== existing)
+        this.internal.delete(existing.id)
+        taken.delete(key)
+      }
       const name = dedupeName(baseName, taken)
       taken.add(name.toLowerCase())
-      // A size the caller reported wins; otherwise the simulator invents a
-      // plausible content length, except for URLs that declare none — those
-      // stay null so the interface exercises its unknown-size state.
-      const size =
-        options.sizeHint !== undefined
-          ? options.sizeHint
-          : parsed.sizeHint ?? (parsed.unknownSize ? null : Math.round((80e6 + Math.random() * 2.6e9) / 1e4) * 1e4)
+      const size = options.sizeHint === undefined ? parsed.size : options.sizeHint
       const base = 3.5e6 + Math.random() * 9e6
-      const destination = options.destination ?? this.settings.defaultDestination
-      const maxConnections = options.maxConnections ?? this.settings.maxConnections
+      // Explicit Start follows the same rule as Start on a queued row.
+      // Remaining batch entries wait for available slots.
+      const start = first && options.startImmediately && !options.scheduledAt
+      first = false
+      const maxConnections = parsed.resumable ? options.maxConnections ?? this.settings.maxConnections : 1
       const item: DownloadItem = {
         id: nextId(),
+        category: options.category,
+        description: options.description,
+        notifyWhenDone: true,
         url,
         name,
         destination,
-        status: options.scheduledAt
+        status: start ? 'downloading' : options.scheduledAt
           ? 'queued'
           : options.startImmediately === false
             ? 'paused'
@@ -349,10 +374,10 @@ export class SimulatedDownloadEngine implements DownloadEngine {
         addedAt: this.now,
         completedAt: null,
         error: null,
-        resumable: true,
+        resumable: parsed.resumable,
         retries: 0,
         transient: false,
-        connections: 0,
+        connections: start ? maxConnections : 0,
         maxConnections,
         portions: [],
         portionCount: PORTION_COUNT,
@@ -391,11 +416,11 @@ export class SimulatedDownloadEngine implements DownloadEngine {
     const running = this.running()
     const effective = running.map((item) => {
       const f = this.internalOf(item)
-      const target = item.speedLimit ?? f.base
+      const target = Math.min(f.base, item.speedLimit ?? Infinity)
       // connection-start ramp
       const runAge = (this.now - f.runStarted) / 1000
       const ramp = runAge < 2.5 ? 0.25 + 0.75 * (runAge / 2.5) : 1
-      return Math.min(target, item.speedLimit ?? Infinity) * ramp
+      return target * ramp
     })
     let factor = 1
     if (this.settings.speedLimit && this.settings.speedLimit > 0) {
@@ -431,6 +456,9 @@ export class SimulatedDownloadEngine implements DownloadEngine {
       // ease the displayed speed toward the target (no jitter)
       const target = effective[i] * factor
       item.speed = item.speed === 0 ? target * 0.5 : item.speed * 0.82 + target * 0.18
+
+      if (item.speedLimit !== null) item.speed = Math.min(item.speed, item.speedLimit)
+      if (factor < 1) item.speed = Math.min(item.speed, target)
 
       // rare unsolicited connection loss
       const lossRate = dt / 95 // ≈ one event per 95 s per active download
@@ -505,10 +533,8 @@ function clamp(v: number, lo: number, hi: number) {
 
 /** Append one transfer sample and keep only the last 60 seconds. */
 function pushSpeedSample(item: DownloadItem) {
-  item.speedHistory.push(item.speed)
-  if (item.speedHistory.length > HISTORY_LENGTH) {
-    item.speedHistory.splice(0, item.speedHistory.length - HISTORY_LENGTH)
-  }
+  // The graph uses the array identity to detect a fresh sample.
+  item.speedHistory = [...item.speedHistory.slice(1 - HISTORY_LENGTH), item.speed]
 }
 
 export function sanitizeName(raw: string): string {

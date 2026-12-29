@@ -202,7 +202,7 @@ interface SeedSpec {
   history?: { taper?: number; stall?: boolean; dip?: boolean }
 }
 
-const HOME = '/Users/nora/Downloads'
+const HOME = 'Downloads'
 
 const SPECS: SeedSpec[] = [
   {
@@ -243,7 +243,7 @@ const SPECS: SeedSpec[] = [
     seed: 18772,
     url: 'https://archive.papyr-archive.org/volumes/Architecture_Archive.pdf',
     name: 'Architecture_Archive.pdf',
-    destination: '/Users/nora/Downloads/Research',
+    destination: 'Downloads/Research',
     status: 'paused',
     size: 1.2e9,
     progress: 0.47, // 564 MB of 1.2 GB
@@ -354,7 +354,7 @@ export function buildSeedState(now: number): {
     maxConnections: 8,
     speedLimit: null,
     defaultDestination: HOME,
-    recentDestinations: [HOME, '/Users/nora/Downloads/Research'],
+    recentDestinations: [HOME, 'Downloads/Research'],
     autoRetry: true,
     maxRetries: 3,
     showCompletedInQueue: true,

@@ -25,6 +25,25 @@ time-remaining are computed against each other, and the transfer
 visualization is drawn from recorded per-portion transfer samples,
 never from a decorative pattern.
 
+## Adding and monitoring a download
+
+Choose **Add link**, paste a URL per line and select **Continue** to review
+the files. The info dialog shows the source, estimated size, category,
+destination and description. In Windows, **Browse** opens the folder
+picker. The browser preview accepts a typed path. **Download later**
+leaves the transfer paused. Use **More options → At** for a timed start.
+
+**Start download** starts the first file immediately. Other files in the
+batch wait for available slots. Like the explicit Start action in the
+queue, this can temporarily exceed the automatic concurrency limit.
+The desktop app opens a separate status window. In the browser, use the
+pop-out button to detach the status panel. Hide keeps the transfer going.
+Reopen it from the row menu or expanded row with **Download window**.
+
+Both views use the same simulator. Sizes, disk space and connection ranges
+are simulated. No URL is fetched and no file is created or overwritten.
+The speed limiter and completion options apply to the selected file.
+
 ## Architecture
 
 The interface never talks to a network or mutates domain state.
@@ -140,31 +159,17 @@ tick) that only the expanded download renders.
   until the user chooses a sort. A row moves only when its state changes,
   never while the user is reading it.
 
-## Motion test (development only)
+## Download animations
 
-`src/dev/MotionFixture.ts` and `src/dev/MotionPanel.tsx` provide a
-replayable motion test. It is a FIXTURE, not a download: it makes no
-network request, writes nothing to disk, touches no history, and never
-dispatches to the engine. It produces a stream of plain `DownloadItem`
-snapshots that drive the real row, the real segmented bar, the real speed
-graph and the real handlers through a scripted 128 MB transfer — start at
-zero, pause near 34%, connection loss near 55%, a two-second hold, retry
-from the saved byte offset, then completion. A second independent transfer
-runs alongside it so the aggregate speed stays truthful.
+Press `M` on Downloads or open Settings → Motion to watch a simulated
+128 MB transfer. The dedicated preview also opens directly with
+`npm run dev -- --open /?motion`. Press Escape or M to return to Downloads.
 
-```
-npm run dev          # then press M, or use the M key in the running app
-```
-
-Replay, 0.5× playback and a loop control sit in the panel. Progress is
-interpolated toward confirmed bytes only and freezes on pause and failure,
-so the bar never races past what has actually arrived. State labels change
-with a 140 ms fade; reduced-motion preferences are honoured.
-
-**None of this ships.** `App` reaches the panel through
-`import.meta.env.DEV` and a dynamic import, both compile-time facts, so a
-production build contains no fixture, no controls and no automatic
-transfer. `src/dev/**` is imported only from that guarded branch.
+The preview expands the actual row, pauses at 34%, loses the connection
+at 55%, retries after two seconds, then finishes and moves below the
+companion transfer. Pause playback, switch between 1× and 0.5×, or replay
+from zero. The graph shows 15 seconds here and 60 seconds on the queue.
+Preview events never enter the queue, history, network or filesystem.
 
 ## Keyboard
 
@@ -174,7 +179,7 @@ transfer. `src/dev/**` is imported only from that guarded branch.
 | `Ctrl F` | Search                                                      |
 | `Ctrl ,` | Settings                                                    |
 | `1–6`    | Filter: all · active · queued · paused · failed · completed |
-| `M`      | Motion test (development builds only)                       |
+| `M`      | Toggle download preview                                     |
 | `A`      | Pause all / resume all                                      |
 | `Space`  | Pause or resume the focused row                             |
 | `Enter`  | Expand the focused row · in the dialog, start the download  |
